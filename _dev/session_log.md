@@ -77,7 +77,7 @@
 - A lib/src/features/overview/overview_page.dart
 - A test/overview_controller_test.dart
 - A test/overview_page_test.dart
-01/06/26 11:40 [FEAT] (pending) `dev-pro-large` Completed Feature 1.5 issues and cases explorer: replaced placeholder investigation surfaces with dedicated routed issue and case tables, introduced typed URL-backed query state and seeded explorer data, made issue-to-case navigation and selected-record deep links explicit, preserved deep links across auth bootstrap, and added query plus routed widget tests covering restoration, filtering, scoped access handling, and responsive table behavior.
+01/06/26 11:40 [FEAT] (deedbef) `dev-pro-large` Completed Feature 1.5 issues and cases explorer: replaced placeholder investigation surfaces with dedicated routed issue and case tables, introduced typed URL-backed query state and seeded explorer data, made issue-to-case navigation and selected-record deep links explicit, preserved deep links across auth bootstrap, and added query plus routed widget tests covering restoration, filtering, scoped access handling, and responsive table behavior.
 - M CURRENT_RELEASE.md
 - M CURRENT_TASK.md
 - M DECISIONS_NEEDED.md
@@ -92,3 +92,19 @@
 - A lib/src/features/explorer/issues_page.dart
 - A test/explorer_models_test.dart
 - A test/explorer_page_test.dart
+01/06/26 09:51 [FEAT] (pending) `dev-pro-large` Completed Feature 1.6 case detail, snapshots, and evidence workspace: added routed `/cases/:caseId` investigative pages with seeded narrative, telemetry, snapshot, and evidence bundles; migrated explorer deep links toward immutable `issueId` identifiers; tightened responsive section headers and shared theme behavior for stable widget testing; and covered the new workspace with routed widget tests while validating direct web-server routes for both filtered cases and case detail views.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M DECISIONS.md
+- M DECISIONS_NEEDED.md
+- M _dev/test_status.md
+- M lib/src/app/app_router.dart
+- A lib/src/features/cases/case_detail_models.dart
+- A lib/src/features/cases/case_detail_page.dart
+- M lib/src/features/explorer/cases_page.dart
+- M lib/src/features/explorer/data/explorer_repository.dart
+- M lib/src/features/explorer/domain/explorer_models.dart
+- M lib/src/features/explorer/issues_page.dart
+- M lib/src/features/overview/data/overview_repository.dart
+- M lib/src/ui/console_primitives.dart
+- M lib/src/ui/console_theme.dart

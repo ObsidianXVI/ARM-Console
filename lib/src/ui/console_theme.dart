@@ -11,6 +11,10 @@ ThemeData buildConsoleTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    // Avoid shader-backed splash effects (InkSparkle) which require
+    // compiling fragment programs and break in widget tests.
+    // InkRipple is Material-compliant and does not depend on shader assets.
+    splashFactory: InkRipple.splashFactory,
     colorScheme: colorScheme.copyWith(
       surfaceContainerLowest: const Color(0xFFF5F7FB),
       surfaceContainerLow: const Color(0xFFF0F4FA),

@@ -162,7 +162,7 @@ class IssuesExplorerPage extends StatelessWidget {
                       projectId: rawQuery.projectId,
                       range: rawQuery.range,
                       severityFilter: rawQuery.severityFilter,
-                      issueFingerprint: result.selectedIssue!.fingerprint,
+                      issueId: result.selectedIssue!.issueId,
                     ).toLocation(),
                   );
                 },
@@ -192,7 +192,7 @@ class IssuesExplorerPage extends StatelessWidget {
                 onSelectIssue: (IssueRecord issue) {
                   context.go(
                     rawQuery.copyWith(
-                      selectedIssue: issue.fingerprint,
+                      selectedIssueId: issue.issueId,
                     ).toLocation(),
                   );
                 },
@@ -202,7 +202,7 @@ class IssuesExplorerPage extends StatelessWidget {
                       projectId: rawQuery.projectId,
                       range: rawQuery.range,
                       severityFilter: rawQuery.severityFilter,
-                      issueFingerprint: issue.fingerprint,
+                      issueId: issue.issueId,
                     ).toLocation(),
                   );
                 },
@@ -376,7 +376,8 @@ class _IssuesTableCard extends StatelessWidget {
                 DataColumn(label: Text('Investigate')),
               ],
               rows: result.records.map((IssueRecord issue) {
-                final bool isSelected = issue.fingerprint == query.selectedIssue;
+                final bool isSelected =
+                    issue.issueId == query.selectedIssueId;
                 return DataRow(
                   color: WidgetStateProperty.resolveWith<Color?>(
                     (Set<WidgetState> states) {

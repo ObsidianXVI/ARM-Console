@@ -6,7 +6,7 @@ void main() {
     test('restores route state from query parameters', () {
       final IssuesQuery query = IssuesQuery.fromUri(
         Uri.parse(
-          '/issues?project=customer-portal&severity=critical&range=24h&status=open&sort=caseCount&page=2&q=session&selectedIssue=auth%2Fsession-expired',
+          '/issues?project=customer-portal&severity=critical&range=24h&status=open&sort=caseCount&page=2&q=session&issueId=issue-auth-session-expired',
         ),
       );
 
@@ -17,7 +17,7 @@ void main() {
       expect(query.sort, IssueSort.caseCount);
       expect(query.page, 2);
       expect(query.search, 'session');
-      expect(query.selectedIssue, 'auth/session-expired');
+      expect(query.selectedIssueId, 'issue-auth-session-expired');
     });
 
     test('omits default values when encoding a location', () {

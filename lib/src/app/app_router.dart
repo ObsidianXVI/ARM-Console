@@ -2,6 +2,7 @@ import 'package:arm_console/src/app/console_shell.dart';
 import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/auth_pages.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:arm_console/src/features/cases/case_detail_page.dart';
 import 'package:arm_console/src/features/console_pages.dart';
 import 'package:arm_console/src/features/explorer/cases_page.dart';
 import 'package:arm_console/src/features/explorer/issues_page.dart';
@@ -146,6 +147,15 @@ final class AppRouter {
                    projectController: projectController,
                    uri: state.uri,
                  ),
+                 routes: <RouteBase>[
+                   GoRoute(
+                     path: ':caseId',
+                     builder: (_, GoRouterState state) => CaseDetailPage(
+                       projectController: projectController,
+                       caseId: state.pathParameters['caseId']!,
+                     ),
+                   ),
+                 ],
                ),
                GoRoute(
                  path: ConsoleDestination.reports.path,

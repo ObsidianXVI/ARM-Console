@@ -162,15 +162,13 @@ class CasesExplorerPage extends StatelessWidget {
                       projectId: rawQuery.projectId,
                       range: rawQuery.range,
                       severityFilter: rawQuery.severityFilter,
-                      search: rawQuery.issueFingerprint ?? '',
-                      selectedIssue: rawQuery.issueFingerprint,
+                      search: result.issueFilterIssue!.fingerprint,
+                      selectedIssueId: result.issueFilterIssue!.issueId,
                     ).toLocation(),
                   );
                 },
                 onClear: () {
-                  context.go(
-                    rawQuery.copyWith(clearIssueFingerprint: true).toLocation(),
-                  );
+                  context.go(rawQuery.copyWith(clearIssueId: true).toLocation());
                 },
               ),
               const SizedBox(height: 16),
@@ -185,9 +183,12 @@ class CasesExplorerPage extends StatelessWidget {
                       range: rawQuery.range,
                       severityFilter: rawQuery.severityFilter,
                       search: result.selectedCase!.issueFingerprint,
-                      selectedIssue: result.selectedCase!.issueFingerprint,
+                      selectedIssueId: result.selectedCase!.issueId,
                     ).toLocation(),
                   );
+                },
+                onOpenCaseDetail: () {
+                  context.go('/cases/${result.selectedCase!.caseId}');
                 },
                 onClear: () {
                   context.go(
@@ -212,6 +213,9 @@ class CasesExplorerPage extends StatelessWidget {
               _CasesTableCard(
                 query: rawQuery,
                 result: result,
+                onOpenCase: (CaseRecord record) {
+                  context.go('/cases/${record.caseId}');
+                },
                 onSelectCase: (CaseRecord record) {
                   context.go(
                     rawQuery.copyWith(
@@ -226,7 +230,7 @@ class CasesExplorerPage extends StatelessWidget {
                       range: rawQuery.range,
                       severityFilter: rawQuery.severityFilter,
                       search: record.issueFingerprint,
-                      selectedIssue: record.issueFingerprint,
+                      selectedIssueId: record.issueId,
                     ).toLocation(),
                   );
                 },
@@ -353,6 +357,7 @@ class _CasesTableCard extends StatelessWidget {
   const _CasesTableCard({
     required this.query,
     required this.result,
+    required this.onOpenCase,
     required this.onSelectCase,
     required this.onOpenIssue,
     required this.onPreviousPage,
@@ -361,6 +366,7 @@ class _CasesTableCard extends StatelessWidget {
 
   final CasesQuery query;
   final CasesResult result;
+  final ValueChanged<CaseRecord> onOpenCase;
   final ValueChanged<CaseRecord> onSelectCase;
   final ValueChanged<CaseRecord> onOpenIssue;
   final VoidCallback? onPreviousPage;
@@ -404,8 +410,12 @@ class _CasesTableCard extends StatelessWidget {
                   ),
                   cells: <DataCell>[
                     DataCell(
-                      InkWell(
-                        onTap: () => onSelectCase(record),
+                      TextButton(
+                        onPressed: () => onOpenCase(record),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                        ),
                         child: Text(
                           record.caseId,
                           style: Theme.of(context).textTheme.labelLarge
@@ -508,11 +518,13 @@ class _SelectedCaseCard extends StatelessWidget {
   const _SelectedCaseCard({
     required this.record,
     required this.onOpenIssue,
+    required this.onOpenCaseDetail,
     required this.onClear,
   });
 
   final CaseRecord record;
   final VoidCallback onOpenIssue;
+  final VoidCallback onOpenCaseDetail;
   final VoidCallback onClear;
 
   @override
@@ -548,6 +560,10 @@ class _SelectedCaseCard extends StatelessWidget {
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
+              FilledButton(
+                onPressed: onOpenCaseDetail,
+                child: const Text('Open case detail'),
+              ),
               FilledButton(
                 onPressed: onOpenIssue,
                 child: const Text('Open parent issue'),

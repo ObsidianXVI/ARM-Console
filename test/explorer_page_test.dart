@@ -28,7 +28,7 @@ void main() {
           authController: authController,
           projectController: projectController,
           initialLocation:
-              '/issues?severity=critical&status=open&q=saveDraft%2Fnetwork-timeout&selectedIssue=saveDraft%2Fnetwork-timeout',
+              '/issues?severity=critical&status=open&q=saveDraft%2Fnetwork-timeout&issueId=issue-save-draft-timeout',
         ),
       );
       await tester.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
         ArmConsoleApp(
           authController: authController,
           projectController: projectController,
-          initialLocation: '/cases?issue=auth%2Fsession-expired',
+          initialLocation: '/cases?issueId=issue-auth-session-expired',
         ),
       );
       await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
         ArmConsoleApp(
           authController: authController,
           projectController: projectController,
-          initialLocation: '/cases?issue=saveDraft%2Fnetwork-timeout',
+          initialLocation: '/cases?issueId=issue-save-draft-timeout',
         ),
       );
       await tester.pumpAndSettle();

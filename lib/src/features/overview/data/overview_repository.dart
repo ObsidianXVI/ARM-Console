@@ -225,14 +225,14 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
         subtitle: 'Integrity-risking cases are still open',
         severity: OverviewSeverity.critical,
         routePath:
-            '/issues?q=saveDraft%2Fnetwork-timeout&selectedIssue=saveDraft%2Fnetwork-timeout',
+            '/issues?q=saveDraft%2Fnetwork-timeout&issueId=issue-save-draft-timeout',
         incidentCount: 11,
       ),
       _QueueSeed(
         title: 'Snapshot recovery gap in Checkout',
         subtitle: 'Recovery payloads missing in recent cases',
         severity: OverviewSeverity.high,
-        routePath: '/cases?issue=checkout%2Fmissing-snapshot',
+        routePath: '/cases?issueId=issue-checkout-missing-snapshot',
         incidentCount: 4,
       ),
     ],
@@ -246,7 +246,7 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
       _PostureSeed(
         title: 'Data integrity watch',
         description: 'Recovery hints exist, but unresolved cases are still stacked.',
-        targetPath: '/cases?issue=checkout%2Fmissing-snapshot',
+        targetPath: '/cases?issueId=issue-checkout-missing-snapshot',
         tone: OverviewPostureTone.critical,
       ),
     ],
@@ -265,7 +265,7 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
         subtitle: 'Users are bouncing back to sign-in repeatedly',
         severity: OverviewSeverity.high,
         routePath:
-            '/issues?q=auth%2Fsession-expired&selectedIssue=auth%2Fsession-expired',
+            '/issues?q=auth%2Fsession-expired&issueId=issue-auth-session-expired',
         incidentCount: 8,
       ),
     ],
@@ -273,7 +273,7 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
       _PostureSeed(
         title: 'Stale unresolved cases',
         description: 'High-priority incidents have not been revisited this morning.',
-        targetPath: '/cases?issue=auth%2Fsession-expired',
+        targetPath: '/cases?issueId=issue-auth-session-expired',
         tone: OverviewPostureTone.attention,
       ),
     ],

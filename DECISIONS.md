@@ -27,3 +27,9 @@
 11. Saving a project updates its `console_projects` document and also merges canonical `projectIds` arrays into the affected `console_access` documents for normalized admin emails so the registry and access index stay aligned.
 
 12. Local UI preview can be enabled explicitly with the build-time flag `ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION=true`, which boots a developer-scoped in-memory session plus seeded project data when console Firebase credentials are absent.
+
+13. Backend-backed issue routes will use a dedicated immutable `issueId` as the canonical URL identifier instead of relying on the display fingerprint string.
+
+14. Explorer routes keep strict no-access behavior when a URL requests a project scope the current session cannot inspect; the app will not silently coerce the route into another allowed project.
+
+15. Seeded explorer tables may use page-number pagination for now, but the eventual backend-backed explorer should move to cursor pagination before external links depend on numbered pages.

@@ -202,7 +202,7 @@ class IssuesQuery {
     this.sort = IssueSort.latestActivity,
     this.page = 1,
     this.pageSize = defaultExplorerPageSize,
-    this.selectedIssue,
+    this.selectedIssueId,
   });
 
   final String? projectId;
@@ -213,7 +213,7 @@ class IssuesQuery {
   final IssueSort sort;
   final int page;
   final int pageSize;
-  final String? selectedIssue;
+  final String? selectedIssueId;
 
   factory IssuesQuery.fromUri(Uri uri) {
     return IssuesQuery(
@@ -226,7 +226,9 @@ class IssuesQuery {
       status: IssueStatusFilter.fromKey(uri.queryParameters['status']),
       sort: IssueSort.fromKey(uri.queryParameters['sort']),
       page: _parsePage(uri.queryParameters['page']),
-      selectedIssue: _emptyToNull(uri.queryParameters['selectedIssue']),
+      selectedIssueId:
+          _emptyToNull(uri.queryParameters['issueId']) ??
+          _emptyToNull(uri.queryParameters['selectedIssue']),
     );
   }
 
@@ -240,7 +242,7 @@ class IssuesQuery {
     IssueSort? sort,
     int? page,
     int? pageSize,
-    String? selectedIssue,
+    String? selectedIssueId,
     bool clearSelectedIssue = false,
   }) {
     return IssuesQuery(
@@ -252,8 +254,10 @@ class IssuesQuery {
       sort: sort ?? this.sort,
       page: page ?? this.page,
       pageSize: pageSize ?? this.pageSize,
-      selectedIssue:
-          clearSelectedIssue ? null : selectedIssue ?? this.selectedIssue,
+      selectedIssueId:
+          clearSelectedIssue
+              ? null
+              : selectedIssueId ?? this.selectedIssueId,
     );
   }
 
@@ -280,8 +284,8 @@ class IssuesQuery {
     if (page > 1) {
       queryParameters['page'] = '$page';
     }
-    if (selectedIssue != null) {
-      queryParameters['selectedIssue'] = selectedIssue!;
+    if (selectedIssueId != null) {
+      queryParameters['issueId'] = selectedIssueId!;
     }
     return Uri(
       path: '/issues',
@@ -299,7 +303,7 @@ class CasesQuery {
     this.sort = CaseSort.reportedAt,
     this.page = 1,
     this.pageSize = defaultExplorerPageSize,
-    this.issueFingerprint,
+    this.issueId,
     this.selectedCase,
   });
 
@@ -310,7 +314,7 @@ class CasesQuery {
   final CaseSort sort;
   final int page;
   final int pageSize;
-  final String? issueFingerprint;
+  final String? issueId;
   final String? selectedCase;
 
   factory CasesQuery.fromUri(Uri uri) {
@@ -323,7 +327,9 @@ class CasesQuery {
       range: ExplorerDateRange.fromKey(uri.queryParameters['range']),
       sort: CaseSort.fromKey(uri.queryParameters['sort']),
       page: _parsePage(uri.queryParameters['page']),
-      issueFingerprint: _emptyToNull(uri.queryParameters['issue']),
+      issueId:
+          _emptyToNull(uri.queryParameters['issueId']) ??
+          _emptyToNull(uri.queryParameters['issue']),
       selectedCase: _emptyToNull(uri.queryParameters['selectedCase']),
     );
   }
@@ -337,8 +343,8 @@ class CasesQuery {
     CaseSort? sort,
     int? page,
     int? pageSize,
-    String? issueFingerprint,
-    bool clearIssueFingerprint = false,
+    String? issueId,
+    bool clearIssueId = false,
     String? selectedCase,
     bool clearSelectedCase = false,
   }) {
@@ -350,10 +356,7 @@ class CasesQuery {
       sort: sort ?? this.sort,
       page: page ?? this.page,
       pageSize: pageSize ?? this.pageSize,
-      issueFingerprint:
-          clearIssueFingerprint
-              ? null
-              : issueFingerprint ?? this.issueFingerprint,
+      issueId: clearIssueId ? null : issueId ?? this.issueId,
       selectedCase:
           clearSelectedCase ? null : selectedCase ?? this.selectedCase,
     );
@@ -379,8 +382,8 @@ class CasesQuery {
     if (page > 1) {
       queryParameters['page'] = '$page';
     }
-    if (issueFingerprint != null) {
-      queryParameters['issue'] = issueFingerprint!;
+    if (issueId != null) {
+      queryParameters['issueId'] = issueId!;
     }
     if (selectedCase != null) {
       queryParameters['selectedCase'] = selectedCase!;
@@ -394,6 +397,7 @@ class CasesQuery {
 
 class IssueRecord {
   const IssueRecord({
+    required this.issueId,
     required this.fingerprint,
     required this.title,
     required this.projectId,
@@ -406,6 +410,7 @@ class IssueRecord {
     required this.urgencyLabel,
   });
 
+  final String issueId;
   final String fingerprint;
   final String title;
   final String projectId;
@@ -424,6 +429,7 @@ class IssueRecord {
 class CaseRecord {
   const CaseRecord({
     required this.caseId,
+    required this.issueId,
     required this.issueFingerprint,
     required this.issueTitle,
     required this.projectId,
@@ -436,6 +442,7 @@ class CaseRecord {
   });
 
   final String caseId;
+  final String issueId;
   final String issueFingerprint;
   final String issueTitle;
   final String projectId;
