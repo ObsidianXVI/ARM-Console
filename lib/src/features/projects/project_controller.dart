@@ -88,17 +88,26 @@ class ProjectController extends ChangeNotifier {
     if (_telemetryBlockedProjectMessages.isEmpty) {
       return null;
     }
-    final List<String> blockedNames = _visibleProjects
+    final List<String> blockedSummaries = _visibleProjects
         .where(
           (ConsoleProject project) =>
               _telemetryBlockedProjectMessages.containsKey(project.id),
         )
-        .map((ConsoleProject project) => project.name)
+        .map((ConsoleProject project) {
+          final String? rawMessage =
+              _telemetryBlockedProjectMessages[project.id];
+          final String normalizedMessage = rawMessage == null
+              ? ''
+              : rawMessage.trim().replaceAll(RegExp(r'\s+'), ' ');
+          return normalizedMessage.isEmpty
+              ? project.name
+              : '${project.name} ($normalizedMessage)';
+        })
         .toList();
-    if (blockedNames.isEmpty) {
+    if (blockedSummaries.isEmpty) {
       return 'Some monitored projects rejected telemetry reads.';
     }
-    return 'Telemetry reads are currently unavailable for ${blockedNames.join(', ')}.';
+    return 'Telemetry reads are currently unavailable for ${blockedSummaries.join(', ')}.';
   }
 
   ConsoleProject? get selectedProject {

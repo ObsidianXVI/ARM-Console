@@ -47,6 +47,31 @@ void main() {
       expect(controller.session.email, 'dev@example.com');
     });
 
+    test(
+      'authenticates bootstrap developer email without custom claims',
+      () async {
+        final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'bootstrap-developer-uid',
+            email: 'obsidian.infinitum@gmail.com',
+            claims: <String, Object?>{},
+          ),
+        );
+        final AuthController controller = AuthController(
+          authGateway: authGateway,
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        addTearDown(authGateway.dispose);
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        expect(controller.session.stage, AuthStage.authenticated);
+        expect(controller.session.role, AuthRole.developer);
+        expect(controller.session.email, 'obsidian.infinitum@gmail.com');
+      },
+    );
+
     test('authenticates admin users with scoped project access', () async {
       final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
         initialIdentity: const AuthIdentity(

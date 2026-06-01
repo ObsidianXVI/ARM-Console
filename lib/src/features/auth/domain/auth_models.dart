@@ -36,6 +36,14 @@ class UserProjectAccess {
   final Set<String> projectIds;
 }
 
+const Set<String> bootstrapDeveloperEmails = <String>{
+  'obsidian.infinitum@gmail.com',
+};
+
+bool isBootstrapDeveloperEmail(String email) {
+  return bootstrapDeveloperEmails.contains(normalizeEmail(email));
+}
+
 class AuthSession {
   const AuthSession({
     required this.stage,

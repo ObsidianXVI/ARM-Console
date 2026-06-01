@@ -187,3 +187,14 @@
 - M lib/src/features/projects/project_controller.dart
 - M test/project_controller_test.dart
 - A tool/bootstrap_console_firestore.mjs
+01/06/26 13:19 [FIX] (pending) `dev-pro-large` Tightened the live smoke-validation follow-up: the bootstrap owner email now resolves to a developer session inside the app just like it already does in Firestore rules, telemetry no-access banners now include the actual monitored-project read failure, and the remaining Zeaus telemetry problem has been recorded as an explicit architecture decision because the console's browser-side secondary-project reads are currently blocked by the monitored project's own admin-role rules.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M DECISIONS_NEEDED.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/features/auth/auth_controller.dart
+- M lib/src/features/auth/domain/auth_models.dart
+- M lib/src/features/projects/project_controller.dart
+- M test/auth_controller_test.dart
+- M test/project_controller_test.dart

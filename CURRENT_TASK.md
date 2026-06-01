@@ -19,9 +19,12 @@ The Firebase sign-in runtime hardening pass was completed and committed as `07c4
 - Scoped Firestore project-directory reads to the assigned `console_access.projectIds` set so project-admin sessions no longer depend on broad collection reads and can run under strict document-level rules.
 - Added and deployed `firestore.rules`, wired `firebase.json` to the Firestore ruleset, and documented the console bootstrap flow in `README.md`.
 - Seeded the live console Firestore collections with `console_projects/zeaus-marketing` and `console_access/obsidian.infinitum@gmail.com`, then immediately restored the secure ruleset.
+- Aligned the app-side developer-role fallback with the live Firestore bootstrap owner so the seeded bootstrap account is treated as a developer session even before Firebase custom claims are provisioned.
+- Surfaced the real telemetry probe failure in the no-access messaging so blocked monitored projects now show the underlying read rejection instead of only a generic availability warning.
 
 ## Remaining work this session
-- Repeat the manual browser Google sign-in smoke check and verify post-auth shell/project access now that the console collections and rules are live.
+- Re-run the live app with the bootstrap owner and verify that project-registry and admin-allowlist editing are unlocked in the UI after the developer-role fallback patch.
+- Decide how the console should access ARM telemetry for monitored projects whose own Firestore rules require that project's authenticated admin role.
 
 ## Definition of done
 - [x] local `.env` values can drive console Firebase bootstrap without copying secrets into tracked files
@@ -30,10 +33,11 @@ The Firebase sign-in runtime hardening pass was completed and committed as `07c4
 - [x] post-sign-in Firestore bootstrap failures return the app to an explicit recoverable auth state instead of throwing an uncaught runtime error
 - [x] live console Firestore rules exist and allow the console registry collections to be read under scoped access
 - [x] the initial `console_projects` and `console_access` documents are seeded in the live Firebase project
+- [x] the bootstrap owner email is treated consistently as a developer session in both Firestore rules and the app auth layer
 - [ ] interactive Google sign-in and post-auth shell access are manually smoke-validated against the live console Firebase project
 
 ## Next task after this one
-Repeat live interactive sign-in smoke validation for the console Firebase project now that Firestore collections and rules are live.
+Verify the live bootstrap owner session in-browser, then settle the monitored-project telemetry access strategy.
 
 ## Blocked on / decisions needed
-No architecture blockers. The remaining unchecked step is a manual Google sign-in through the live app to confirm the post-auth shell loads correctly against the seeded console registry.
+Live console auth/bootstrap is now working. The open architecture question is monitored-project telemetry access: the console currently uses browser-side Firestore reads against secondary Firebase projects, but Zeaus ARM telemetry is protected by the monitored project's own admin-role rules.

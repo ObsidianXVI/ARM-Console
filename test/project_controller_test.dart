@@ -208,7 +208,7 @@ void main() {
         expect(projectController.hasTelemetryRestrictedProjects, isTrue);
         expect(
           projectController.telemetryRestrictionMessage,
-          contains('Blocked project'),
+          contains('Blocked project (permission-denied)'),
         );
       },
     );

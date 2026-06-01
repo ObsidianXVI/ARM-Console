@@ -97,7 +97,8 @@ class AuthController extends ChangeNotifier {
       return;
     }
 
-    if (_isSuperuser(identity.claims)) {
+    if (_isSuperuser(identity.claims) ||
+        isBootstrapDeveloperEmail(normalizedEmail)) {
       _setSession(
         AuthSession(
           stage: AuthStage.authenticated,
