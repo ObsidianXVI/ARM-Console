@@ -40,3 +40,8 @@
 - Backend Enablement — Bootstrap Developer Fallback And Telemetry Messaging
   - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).
   - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 51 tests).
+- Backend Enablement — Firebase Custom Claims Helper
+  - `node --check`: pass on 01/06/26 (`node --check tool/set_console_claims.cjs`).
+  - `bash -n`: pass on 01/06/26 (`bash -n tool/set_console_claims.sh`).
+  - helper usage: pass on 01/06/26 (`bash tool/set_console_claims.sh --help`).
+  - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).

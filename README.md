@@ -116,3 +116,26 @@ node tool/bootstrap_console_firestore.mjs
 ```
 
 - The helper reads `.env` for the console Firebase client config, uses the active `gcloud` account email as the bootstrap email by default, serves a one-time local page, and writes the seeded registry docs after a Google popup sign-in.
+
+## Firebase Custom Claims
+
+- The console developer role is primarily driven by Firebase Auth custom claims.
+- To grant a user the developer role, first configure Application Default Credentials:
+
+```bash
+gcloud auth application-default login
+```
+
+- If you already have a service-account JSON with Firebase Auth admin access, you can point `GOOGLE_APPLICATION_CREDENTIALS` at that file instead.
+- Then set the claim with the helper below:
+
+```bash
+bash tool/set_console_claims.sh \
+  --project arm-console \
+  --email obsidian.infinitum@gmail.com \
+  --claim arm_console_superuser \
+  --value true
+```
+
+- The helper merges with the user's existing custom claims instead of replacing them.
+- After updating claims, sign out and back in, or force an ID token refresh in the client.

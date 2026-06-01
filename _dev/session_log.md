@@ -198,3 +198,11 @@
 - M lib/src/features/projects/project_controller.dart
 - M test/auth_controller_test.dart
 - M test/project_controller_test.dart
+01/06/26 13:24 [FEAT] (pending) `dev-pro-large` Added a local Firebase Auth custom-claims provisioning path for the console bootstrap workflow: the repo now includes a Node-based claim setter plus a shell wrapper that supports ADC or a service-account JSON, the README documents how to grant the developer role without replacing existing claims, and the release tracker now records that live Google sign-in and post-auth shell access have been manually validated while the telemetry access architecture decision remains open.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- A tool/set_console_claims.cjs
+- A tool/set_console_claims.sh

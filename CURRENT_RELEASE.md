@@ -2,6 +2,6 @@
 
 Active release: Release 1
 
-Next task: Verify the live bootstrap owner session in-browser, then settle the monitored-project telemetry access strategy
+Next task: Settle and implement the monitored-project telemetry access strategy so live ARM data can be read without client-side cross-project admin identities
 
 Release objective: Establish the ARM Console foundation from shell through backend-backed monitoring, permission-aware runtime behavior, and explicit auth fallback UX so live production validation can finish on stable routed surfaces.
