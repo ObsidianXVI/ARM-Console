@@ -110,6 +110,18 @@ class ArmCaseDetailBundle {
   final ArmCaseDocument caseDocument;
 }
 
+class ArmProjectAccessResult {
+  const ArmProjectAccessResult({
+    required this.project,
+    required this.canReadTelemetry,
+    this.errorMessage,
+  });
+
+  final ArmMonitoredProject project;
+  final bool canReadTelemetry;
+  final String? errorMessage;
+}
+
 abstract interface class ArmTelemetryGateway {
   Future<List<ArmProjectTelemetry>> loadProjectTelemetry({
     required List<ArmMonitoredProject> projects,
@@ -120,6 +132,10 @@ abstract interface class ArmTelemetryGateway {
   Future<ArmCaseDetailBundle?> loadCaseDetail({
     required List<ArmMonitoredProject> projects,
     required String caseId,
+  });
+
+  Future<List<ArmProjectAccessResult>> probeProjectAccess({
+    required List<ArmMonitoredProject> projects,
   });
 }
 
@@ -185,6 +201,37 @@ class FirebaseArmTelemetryGateway implements ArmTelemetryGateway {
       );
     }
     return null;
+  }
+
+  @override
+  Future<List<ArmProjectAccessResult>> probeProjectAccess({
+    required List<ArmMonitoredProject> projects,
+  }) {
+    return Future.wait(
+      projects.map((ArmMonitoredProject project) async {
+        try {
+          final FirebaseApp app = await _ensureApp(project);
+          final FirebaseFirestore firestore = _firestoreForApp(app);
+          await firestore.collection('armIssues').limit(1).get();
+          return ArmProjectAccessResult(
+            project: project,
+            canReadTelemetry: true,
+          );
+        } on FirebaseException catch (error) {
+          return ArmProjectAccessResult(
+            project: project,
+            canReadTelemetry: false,
+            errorMessage: error.message ?? error.code,
+          );
+        } catch (error) {
+          return ArmProjectAccessResult(
+            project: project,
+            canReadTelemetry: false,
+            errorMessage: '$error',
+          );
+        }
+      }),
+    );
   }
 
   Future<ArmProjectTelemetry> _loadProject(

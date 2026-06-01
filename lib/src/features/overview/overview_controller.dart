@@ -74,9 +74,12 @@ class OverviewController extends ChangeNotifier {
 
   List<OverviewProjectReference> get activeProjects {
     final List<ConsoleProject> source = switch (_query.scope.isAllProjects) {
-      true => _projectController.visibleProjects.toList(),
+      true => _projectController.telemetryProjects.toList(),
       false =>
-        _projectController.selectedProject == null
+        _projectController.selectedProject == null ||
+                !_projectController.canReadTelemetryForProjectId(
+                  _projectController.selectedProjectId,
+                )
             ? const <ConsoleProject>[]
             : <ConsoleProject>[_projectController.selectedProject!],
     };
@@ -100,6 +103,12 @@ class OverviewController extends ChangeNotifier {
 
   Future<void> _refresh() async {
     if (_projectController.loadState == ProjectLoadState.loading) {
+      _loadState = OverviewLoadState.loading;
+      notifyListeners();
+      return;
+    }
+
+    if (_projectController.isTelemetryScopeLoading) {
       _loadState = OverviewLoadState.loading;
       notifyListeners();
       return;

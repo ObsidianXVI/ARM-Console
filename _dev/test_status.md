@@ -24,3 +24,6 @@
 - Backend Enablement — Data Replacement
   - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 01/06/26.
   - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 45 tests).
+- Backend Enablement — Permission Flows Hardening
+  - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 01/06/26.
+  - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 46 tests).

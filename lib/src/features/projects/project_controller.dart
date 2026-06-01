@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:arm_console/src/features/arm_data/data/arm_telemetry_gateway.dart';
 import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/projects/data/project_repository.dart';
@@ -15,13 +16,16 @@ class ProjectController extends ChangeNotifier {
     required AuthController authController,
     required ProjectRepository projectRepository,
     required ProjectConnectionValidator connectionValidator,
+    ArmTelemetryGateway? telemetryGateway,
   }) : _authController = authController,
        _projectRepository = projectRepository,
-       _connectionValidator = connectionValidator;
+       _connectionValidator = connectionValidator,
+       _telemetryGateway = telemetryGateway;
 
   final AuthController _authController;
   final ProjectRepository _projectRepository;
   final ProjectConnectionValidator _connectionValidator;
+  final ArmTelemetryGateway? _telemetryGateway;
 
   StreamSubscription<List<ConsoleProject>>? _projectSubscription;
   List<ConsoleProject> _allProjects = const <ConsoleProject>[];
@@ -36,12 +40,19 @@ class ProjectController extends ChangeNotifier {
   bool _isSaving = false;
   bool _isValidating = false;
   bool _started = false;
+  bool _isTelemetryScopeLoading = false;
+  Set<String> _telemetryReadableProjectIds = <String>{};
+  Map<String, String> _telemetryBlockedProjectMessages = <String, String>{};
+  int _telemetryProbeRevision = 0;
 
   AuthSession get _session => _authController.session;
+  static final ArmTelemetryGateway _defaultTelemetryGateway =
+      FirebaseArmTelemetryGateway();
 
   ProjectLoadState get loadState => _loadState;
   bool get isSaving => _isSaving;
   bool get isValidating => _isValidating;
+  bool get isTelemetryScopeLoading => _isTelemetryScopeLoading;
   String? get errorMessage => _errorMessage;
   String? get noticeMessage => _noticeMessage;
   ProjectConnectionStatus get noticeStatus => _noticeStatus;
@@ -52,9 +63,33 @@ class ProjectController extends ChangeNotifier {
   bool get canSelectAll => _session.role == AuthRole.developer;
   bool get isAllProjectsSelected => canSelectAll && _selectedProjectId == null;
   bool get hasProjects => _visibleProjects.isNotEmpty;
+  bool get hasTelemetryRestrictedProjects =>
+      _telemetryBlockedProjectMessages.isNotEmpty;
 
   UnmodifiableListView<ConsoleProject> get visibleProjects =>
       UnmodifiableListView<ConsoleProject>(_visibleProjects);
+
+  UnmodifiableListView<ConsoleProject> get telemetryProjects =>
+      UnmodifiableListView<ConsoleProject>(
+        _visibleProjects.where(_canReadTelemetryForProject).toList(),
+      );
+
+  String? get telemetryRestrictionMessage {
+    if (_telemetryBlockedProjectMessages.isEmpty) {
+      return null;
+    }
+    final List<String> blockedNames = _visibleProjects
+        .where(
+          (ConsoleProject project) =>
+              _telemetryBlockedProjectMessages.containsKey(project.id),
+        )
+        .map((ConsoleProject project) => project.name)
+        .toList();
+    if (blockedNames.isEmpty) {
+      return 'Some monitored projects rejected telemetry reads.';
+    }
+    return 'Telemetry reads are currently unavailable for ${blockedNames.join(', ')}.';
+  }
 
   ConsoleProject? get selectedProject {
     if (_selectedProjectId == null) {
@@ -203,6 +238,14 @@ class ProjectController extends ChangeNotifier {
     return _findVisibleProjectById(projectId);
   }
 
+  bool canReadTelemetryForProjectId(String? projectId) {
+    if (projectId == null) {
+      return false;
+    }
+    final ConsoleProject? project = _findVisibleProjectById(projectId);
+    return project != null && _canReadTelemetryForProject(project);
+  }
+
   bool hasCurrentValidation(ProjectDraft draft) {
     return _latestValidationSignature == draft.validationSignature &&
         _latestValidation != null;
@@ -244,6 +287,7 @@ class ProjectController extends ChangeNotifier {
     if (!_session.isAuthenticated) {
       _visibleProjects = const <ConsoleProject>[];
       _selectedProjectId = null;
+      _clearTelemetryScope();
       notifyListeners();
       return;
     }
@@ -259,23 +303,122 @@ class ProjectController extends ChangeNotifier {
           .toList();
     }
 
-    final bool selectionExists = _selectedProjectId != null &&
+    final bool selectionExists =
+        _selectedProjectId != null &&
         _visibleProjects.any(
           (ConsoleProject project) => project.id == _selectedProjectId,
         );
-    if (selectionExists) {
+    if (!selectionExists) {
+      _selectedProjectId = switch (_session.role) {
+        AuthRole.developer => null,
+        AuthRole.projectAdmin =>
+          _visibleProjects.isEmpty ? null : _visibleProjects.first.id,
+        null => null,
+      };
+    }
+
+    unawaited(_refreshTelemetryScope());
+    notifyListeners();
+  }
+
+  Future<void> _refreshTelemetryScope() async {
+    final int revision = ++_telemetryProbeRevision;
+    final List<ConsoleProject> currentVisibleProjects =
+        List<ConsoleProject>.from(_visibleProjects);
+    if (!_session.isAuthenticated || currentVisibleProjects.isEmpty) {
+      _clearTelemetryScope();
       notifyListeners();
       return;
     }
 
-    _selectedProjectId = switch (_session.role) {
-      AuthRole.developer => null,
-      AuthRole.projectAdmin => _visibleProjects.isEmpty
-          ? null
-          : _visibleProjects.first.id,
-      null => null,
-    };
+    final List<ArmMonitoredProject> remoteProjects = currentVisibleProjects
+        .where(
+          (ConsoleProject project) =>
+              isRemoteCapableConfig(project.firebaseConfig),
+        )
+        .map(
+          (ConsoleProject project) => ArmMonitoredProject(
+            id: project.id,
+            name: project.name,
+            environmentLabel: project.environmentLabel,
+            firebaseConfig: project.firebaseConfig,
+          ),
+        )
+        .toList();
+
+    if (remoteProjects.isEmpty) {
+      _telemetryReadableProjectIds = currentVisibleProjects
+          .map((ConsoleProject project) => project.id)
+          .toSet();
+      _telemetryBlockedProjectMessages = <String, String>{};
+      _isTelemetryScopeLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    _isTelemetryScopeLoading = true;
     notifyListeners();
+
+    try {
+      final List<ArmProjectAccessResult> results =
+          await (_telemetryGateway ?? _defaultTelemetryGateway)
+              .probeProjectAccess(projects: remoteProjects);
+      if (revision != _telemetryProbeRevision) {
+        return;
+      }
+
+      final Set<String> readableIds = currentVisibleProjects
+          .where(
+            (ConsoleProject project) =>
+                !isRemoteCapableConfig(project.firebaseConfig),
+          )
+          .map((ConsoleProject project) => project.id)
+          .toSet();
+      final Map<String, String> blockedMessages = <String, String>{};
+      for (final ArmProjectAccessResult result in results) {
+        if (result.canReadTelemetry) {
+          readableIds.add(result.project.id);
+        } else {
+          blockedMessages[result.project.id] =
+              result.errorMessage ?? 'Telemetry reads were rejected.';
+        }
+      }
+
+      _telemetryReadableProjectIds = readableIds;
+      _telemetryBlockedProjectMessages = blockedMessages;
+      _isTelemetryScopeLoading = false;
+      notifyListeners();
+    } catch (error) {
+      if (revision != _telemetryProbeRevision) {
+        return;
+      }
+      _telemetryReadableProjectIds = currentVisibleProjects
+          .where(
+            (ConsoleProject project) =>
+                !isRemoteCapableConfig(project.firebaseConfig),
+          )
+          .map((ConsoleProject project) => project.id)
+          .toSet();
+      _telemetryBlockedProjectMessages = <String, String>{
+        for (final ArmMonitoredProject project in remoteProjects)
+          project.id: '$error',
+      };
+      _isTelemetryScopeLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void _clearTelemetryScope() {
+    _telemetryReadableProjectIds = <String>{};
+    _telemetryBlockedProjectMessages = <String, String>{};
+    _isTelemetryScopeLoading = false;
+  }
+
+  bool _canReadTelemetryForProject(ConsoleProject project) {
+    if (!isRemoteCapableConfig(project.firebaseConfig)) {
+      return true;
+    }
+    return _telemetryReadableProjectIds.contains(project.id);
   }
 
   ConsoleProject? _findProjectById(String id) {

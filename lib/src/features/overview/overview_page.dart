@@ -111,8 +111,9 @@ class _OverviewDashboardPageState extends State<OverviewDashboardPage> {
       return SizedBox(
         height: 360,
         child: ConsoleStateView.noAccess(
-          title: 'No scoped projects',
+          title: 'No readable projects',
           message:
+              widget.projectController.telemetryRestrictionMessage ??
               'Select one of the assigned projects from the shell switcher to load a scoped overview.',
           actionLabel: 'Open projects',
           onAction: () => context.go('/projects'),

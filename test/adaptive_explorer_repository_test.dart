@@ -104,6 +104,18 @@ class _FakeTelemetryGateway implements ArmTelemetryGateway {
         )
         .toList();
   }
+
+  @override
+  Future<List<ArmProjectAccessResult>> probeProjectAccess({
+    required List<ArmMonitoredProject> projects,
+  }) async {
+    return projects
+        .map(
+          (ArmMonitoredProject project) =>
+              ArmProjectAccessResult(project: project, canReadTelemetry: true),
+        )
+        .toList();
+  }
 }
 
 final ArmIssueDocument _issue = ArmIssueDocument(

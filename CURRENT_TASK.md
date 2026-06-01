@@ -1,31 +1,30 @@
 # CURRENT TASK
 
 ## Release · Feature · Task
-Release 1 · Backend Enablement · Data Replacement
+Release 1 · Backend Enablement · Permission Flows Hardening
 
 ## Status
 COMPLETED
 
 ## What was done last session
-Feature 1.7 was completed and committed as `7d1754d`. The console now has a routed reports workspace with seeded cross-project analytics, drill-down links, and report-specific filter/query coverage.
+The backend data-replacement pass was completed and committed as `db076d2`. The console now reads live monitored-project ARM data through adaptive overview, explorer, case-detail, and report repositories while preserving seeded fallback behavior for preview and tests.
 
 ## What was done this session
-- Added a shared monitored-project ARM telemetry gateway that initializes secondary Firebase apps from the stored client config and reads `armIssues` / `armCases` directly from the monitored Firestore projects.
-- Replaced the seeded-only explorer, case-detail, overview, and reports defaults with adaptive repositories that use live monitored-project data when real Firebase config is present and preserve the existing in-memory fallback for preview and tests.
-- Mapped the live ARM schema into the console’s existing issue, case, evidence, and reporting models, including derived lifecycle/triage/follow-up values where the raw ARM documents do not yet carry console-specific fields.
-- Added targeted unit coverage for the adaptive explorer mapping path, ran `dart analyze` via MCP with no errors, ran `flutter test --concurrency=1` successfully, and did a local web-server/browser boot sanity pass of the app shell under the developer-session flag.
+- Added runtime telemetry-access probing for monitored projects so the console now distinguishes between projects visible in the registry and projects whose ARM Firestore reads are currently permitted.
+- Tightened the data pages to use telemetry-readable project scope, added access-check loading states, and surfaced explicit no-access messaging when monitored-project reads are blocked even though the project is still visible in the console registry.
+- Added controller coverage for restricted telemetry projects and reran `dart analyze` via MCP plus the full `flutter test --concurrency=1` suite successfully.
 
 ## Remaining work this session
 None.
 
 ## Definition of done
-- [x] overview, explorer, case-detail, and reports can read from live monitored-project ARM Firestore collections
-- [x] the existing routed UI contracts stay intact while the repositories switch from seeded-only data to adaptive live-or-seeded behavior
-- [x] local/test preview still works without live monitored-project Firebase access
-- [x] the new mapping layer is covered by tests and the full suite remains green
+- [x] monitored-project runtime read access is probed separately from console-owned project visibility
+- [x] overview, explorer, case-detail, and reports stop querying projects whose telemetry reads are currently blocked
+- [x] blocked monitored-project scope produces explicit loading/no-access behavior instead of generic repository failures
+- [x] the new runtime-scope behavior is covered by tests and the full suite remains green
 
 ## Next task after this one
-Permission flows hardening for monitored-project access and scoped runtime behavior.
+Firebase sign-in and runtime auth behavior hardening.
 
 ## Blocked on / decisions needed
-No open blockers for the data-replacement pass.
+No open blockers for the permission-flow hardening pass.

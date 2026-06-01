@@ -2,6 +2,6 @@
 
 Active release: Release 1
 
-Next task: Permission flows hardening for monitored-project access and scoped runtime behavior
+Next task: Firebase sign-in and runtime auth behavior hardening
 
-Release objective: Establish the ARM Console foundation from shell through backend-backed monitoring so permission hardening and runtime auth can plug into a stable routed, responsive admin UI.
+Release objective: Establish the ARM Console foundation from shell through backend-backed monitoring and permission-aware runtime behavior so the remaining auth pass lands on stable routed surfaces.

@@ -1,3 +1,4 @@
+import 'package:arm_console/src/features/arm_data/data/arm_telemetry_gateway.dart';
 import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/data/access_repository.dart';
 import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
@@ -83,55 +84,134 @@ void main() {
       expect(projectController.selectionLabel, 'Core platform · Production');
     });
 
-    test('developer save persists project selection and validation summary', () async {
-      final AuthController authController = AuthController(
-        authGateway: InMemoryAuthGateway(
-          initialIdentity: const AuthIdentity(
-            uid: 'developer-2',
-            email: 'dev@example.com',
-            claims: <String, Object?>{'arm_console_superuser': true},
+    test(
+      'developer save persists project selection and validation summary',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'developer-2',
+              email: 'dev@example.com',
+              claims: <String, Object?>{'arm_console_superuser': true},
+            ),
+            allowInteractiveSignIn: false,
           ),
-          allowInteractiveSignIn: false,
-        ),
-        accessRepository: const InMemoryAccessRepository(),
-      );
-      final InMemoryProjectRepository repository = InMemoryProjectRepository();
-      final ProjectController projectController = ProjectController(
-        authController: authController,
-        projectRepository: repository,
-        connectionValidator: const InMemoryProjectConnectionValidator(),
-      );
-      addTearDown(authController.dispose);
-      addTearDown(projectController.dispose);
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        final InMemoryProjectRepository repository =
+            InMemoryProjectRepository();
+        final ProjectController projectController = ProjectController(
+          authController: authController,
+          projectRepository: repository,
+          connectionValidator: const InMemoryProjectConnectionValidator(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
 
-      await authController.start();
-      projectController.start();
-      await Future<void>.delayed(Duration.zero);
+        await authController.start();
+        projectController.start();
+        await Future<void>.delayed(Duration.zero);
 
-      final bool saved = await projectController.saveDraft(
-        ProjectDraft(
-          id: 'new-monitor',
-          name: 'New monitor',
-          environment: ProjectEnvironment.staging,
-          description: 'Freshly onboarded project.',
-          firebaseConfig: const ProjectFirebaseConfig(
-            apiKey: 'api-key',
-            appId: 'app-id',
-            messagingSenderId: 'sender-id',
-            projectId: 'new-monitor-staging',
+        final bool saved = await projectController.saveDraft(
+          ProjectDraft(
+            id: 'new-monitor',
+            name: 'New monitor',
+            environment: ProjectEnvironment.staging,
+            description: 'Freshly onboarded project.',
+            firebaseConfig: const ProjectFirebaseConfig(
+              apiKey: 'api-key',
+              appId: 'app-id',
+              messagingSenderId: 'sender-id',
+              projectId: 'new-monitor-staging',
+            ),
+            adminEmails: const <String>['ops@example.com'],
           ),
-          adminEmails: const <String>['ops@example.com'],
-        ),
-      );
+        );
 
-      expect(saved, isTrue);
-      expect(projectController.selectedProject?.id, 'new-monitor');
-      expect(projectController.noticeMessage, contains('Saved New monitor'));
-      expect(
-        (await repository.listProjects()).map((ConsoleProject item) => item.id),
-        contains('new-monitor'),
-      );
-    });
+        expect(saved, isTrue);
+        expect(projectController.selectedProject?.id, 'new-monitor');
+        expect(projectController.noticeMessage, contains('Saved New monitor'));
+        expect(
+          (await repository.listProjects()).map(
+            (ConsoleProject item) => item.id,
+          ),
+          contains('new-monitor'),
+        );
+      },
+    );
+
+    test(
+      'telemetry scope excludes monitored projects whose reads are denied',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'developer-3',
+              email: 'dev@example.com',
+              claims: <String, Object?>{'arm_console_superuser': true},
+            ),
+            allowInteractiveSignIn: false,
+          ),
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        final ProjectController projectController = ProjectController(
+          authController: authController,
+          projectRepository: InMemoryProjectRepository(
+            initialProjects: const <ConsoleProject>[
+              ConsoleProject(
+                id: 'readable-project',
+                name: 'Readable project',
+                environment: ProjectEnvironment.production,
+                firebaseConfig: ProjectFirebaseConfig(
+                  apiKey: 'AIza-readable',
+                  appId: '1:123:web:readable',
+                  messagingSenderId: '123',
+                  projectId: 'readable-project',
+                ),
+                adminEmails: <String>[],
+                isReadOnlyConsole: true,
+                connectionState: ProjectConnectionState.unknown(),
+              ),
+              ConsoleProject(
+                id: 'blocked-project',
+                name: 'Blocked project',
+                environment: ProjectEnvironment.production,
+                firebaseConfig: ProjectFirebaseConfig(
+                  apiKey: 'AIza-blocked',
+                  appId: '1:456:web:blocked',
+                  messagingSenderId: '456',
+                  projectId: 'blocked-project',
+                ),
+                adminEmails: <String>[],
+                isReadOnlyConsole: true,
+                connectionState: ProjectConnectionState.unknown(),
+              ),
+            ],
+          ),
+          connectionValidator: const InMemoryProjectConnectionValidator(),
+          telemetryGateway: _RestrictedTelemetryGateway(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
+
+        await authController.start();
+        projectController.start();
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          projectController.telemetryProjects
+              .map((ConsoleProject item) => item.id)
+              .toList(),
+          <String>['readable-project'],
+        );
+        expect(projectController.hasTelemetryRestrictedProjects, isTrue);
+        expect(
+          projectController.telemetryRestrictionMessage,
+          contains('Blocked project'),
+        );
+      },
+    );
   });
 }
 
@@ -165,3 +245,39 @@ const List<ConsoleProject> _seedProjects = <ConsoleProject>[
     connectionState: ProjectConnectionState.unknown(),
   ),
 ];
+
+class _RestrictedTelemetryGateway implements ArmTelemetryGateway {
+  @override
+  Future<ArmCaseDetailBundle?> loadCaseDetail({
+    required List<ArmMonitoredProject> projects,
+    required String caseId,
+  }) async {
+    return null;
+  }
+
+  @override
+  Future<List<ArmProjectAccessResult>> probeProjectAccess({
+    required List<ArmMonitoredProject> projects,
+  }) async {
+    return projects
+        .map(
+          (ArmMonitoredProject project) => ArmProjectAccessResult(
+            project: project,
+            canReadTelemetry: project.id == 'readable-project',
+            errorMessage: project.id == 'blocked-project'
+                ? 'permission-denied'
+                : null,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<ArmProjectTelemetry>> loadProjectTelemetry({
+    required List<ArmMonitoredProject> projects,
+    required DateTime issueSince,
+    required DateTime caseSince,
+  }) async {
+    return const <ArmProjectTelemetry>[];
+  }
+}

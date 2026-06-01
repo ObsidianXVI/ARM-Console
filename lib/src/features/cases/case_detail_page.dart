@@ -41,6 +41,17 @@ class CaseDetailPage extends StatelessWidget {
       );
     }
 
+    if (projectController.isTelemetryScopeLoading) {
+      return const SizedBox(
+        height: 480,
+        child: ConsoleStateView.loading(
+          title: 'Checking project access',
+          message:
+              'Verifying monitored-project telemetry permissions for the current scope.',
+        ),
+      );
+    }
+
     if (projectController.loadState == ProjectLoadState.error) {
       return SizedBox(
         height: 480,
@@ -54,15 +65,16 @@ class CaseDetailPage extends StatelessWidget {
     }
 
     final List<ConsoleProject> visibleProjects = projectController
-        .visibleProjects
+        .telemetryProjects
         .toList();
     if (visibleProjects.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 480,
         child: ConsoleStateView.noAccess(
-          title: 'No accessible projects',
+          title: 'No readable projects',
           message:
-              'Your session does not currently have any project scopes to inspect case evidence.',
+              projectController.telemetryRestrictionMessage ??
+              'Your session does not currently have any project scopes that can read monitored ARM telemetry.',
         ),
       );
     }

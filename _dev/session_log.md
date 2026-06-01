@@ -135,3 +135,16 @@
 - M lib/src/features/reports/data/reports_repository.dart
 - M lib/src/features/reports/domain/reports_models.dart
 - M lib/src/features/reports/reports_page.dart
+01/06/26 11:14 [FEAT] (pending) `dev-pro-large` Completed the permission-flow hardening pass for monitored-project telemetry: added runtime ARM access probing on top of the existing console project scope rules, separated registry visibility from telemetry-readable scope so unreadable monitored projects no longer poison overview/explorer/report queries, tightened the routed data pages to show access-check loading and explicit no-access states, and validated the new behavior with controller coverage plus a full clean test run.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/features/arm_data/data/arm_telemetry_gateway.dart
+- M lib/src/features/cases/case_detail_page.dart
+- M lib/src/features/explorer/cases_page.dart
+- M lib/src/features/explorer/issues_page.dart
+- M lib/src/features/overview/overview_controller.dart
+- M lib/src/features/overview/overview_page.dart
+- M lib/src/features/projects/project_controller.dart
+- M lib/src/features/reports/reports_page.dart
