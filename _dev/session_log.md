@@ -64,7 +64,7 @@
 - A lib/src/features/projects/project_switcher.dart
 - A lib/src/features/projects/projects_page.dart
 - A test/project_controller_test.dart
-01/06/26 09:25 [FEAT] (pending) `dev-pro-large` Completed Feature 1.4 overview dashboard and priority triage: added a scoped overview data layer and controller, replaced the placeholder landing page with a GCP-style urgent-first dashboard, surfaced project-aware triage panels and drill-down cards for the upcoming explorer routes, and covered the dashboard with controller and widget tests while keeping responsive and degraded states clean for local preview work.
+01/06/26 09:25 [FEAT] (6ed314f) `dev-pro-large` Completed Feature 1.4 overview dashboard and priority triage: added a scoped overview data layer and controller, replaced the placeholder landing page with a GCP-style urgent-first dashboard, surfaced project-aware triage panels and drill-down cards for the upcoming explorer routes, and covered the dashboard with controller and widget tests while keeping responsive and degraded states clean for local preview work.
 - M CURRENT_RELEASE.md
 - M CURRENT_TASK.md
 - M _dev/session_log.md
@@ -77,3 +77,18 @@
 - A lib/src/features/overview/overview_page.dart
 - A test/overview_controller_test.dart
 - A test/overview_page_test.dart
+01/06/26 11:40 [FEAT] (pending) `dev-pro-large` Completed Feature 1.5 issues and cases explorer: replaced placeholder investigation surfaces with dedicated routed issue and case tables, introduced typed URL-backed query state and seeded explorer data, made issue-to-case navigation and selected-record deep links explicit, preserved deep links across auth bootstrap, and added query plus routed widget tests covering restoration, filtering, scoped access handling, and responsive table behavior.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M DECISIONS_NEEDED.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/app/app_router.dart
+- M lib/src/features/overview/data/overview_repository.dart
+- A lib/src/features/explorer/cases_page.dart
+- A lib/src/features/explorer/data/explorer_repository.dart
+- A lib/src/features/explorer/domain/explorer_models.dart
+- A lib/src/features/explorer/explorer_widgets.dart
+- A lib/src/features/explorer/issues_page.dart
+- A test/explorer_models_test.dart
+- A test/explorer_page_test.dart

@@ -3,6 +3,8 @@ import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/auth_pages.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/console_pages.dart';
+import 'package:arm_console/src/features/explorer/cases_page.dart';
+import 'package:arm_console/src/features/explorer/issues_page.dart';
 import 'package:arm_console/src/features/overview/overview_page.dart';
 import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:arm_console/src/features/projects/projects_page.dart';
@@ -133,11 +135,17 @@ final class AppRouter {
                ),
                GoRoute(
                  path: ConsoleDestination.issues.path,
-                 builder: (_, _) => IssuesPage(projectController: projectController),
+                 builder: (_, GoRouterState state) => IssuesExplorerPage(
+                   projectController: projectController,
+                   uri: state.uri,
+                 ),
                ),
                GoRoute(
                  path: ConsoleDestination.cases.path,
-                 builder: (_, _) => CasesPage(projectController: projectController),
+                 builder: (_, GoRouterState state) => CasesExplorerPage(
+                   projectController: projectController,
+                   uri: state.uri,
+                 ),
                ),
                GoRoute(
                  path: ConsoleDestination.reports.path,
@@ -177,16 +185,55 @@ final class AppRouter {
         isSessionExpiredRoute;
 
     return switch (session.stage) {
-      AuthStage.bootstrapping => isBootstrapRoute ? null : bootstrapPath,
-      AuthStage.signedOut => isSignInRoute ? null : signInPath,
+      AuthStage.bootstrapping =>
+        isBootstrapRoute ? null : _redirectToAuthRoute(bootstrapPath, state),
+      AuthStage.signedOut =>
+        isSignInRoute ? null : _redirectToAuthRoute(signInPath, state),
       AuthStage.sessionExpired =>
-        isSessionExpiredRoute ? null : sessionExpiredPath,
-      AuthStage.unauthorized => isUnauthorizedRoute ? null : unauthorizedPath,
+        isSessionExpiredRoute
+            ? null
+            : _redirectToAuthRoute(sessionExpiredPath, state),
+      AuthStage.unauthorized =>
+        isUnauthorizedRoute ? null : _redirectToAuthRoute(unauthorizedPath, state),
       AuthStage.authenticated =>
-        isAuthFlowRoute || path == '/'
-            ? ConsoleDestination.overview.path
-            : null,
+        isAuthFlowRoute
+            ? _restoreAuthenticatedDestination(state)
+            : (path == '/' ? ConsoleDestination.overview.path : null),
     };
+  }
+
+  static String _redirectToAuthRoute(String authPath, GoRouterState state) {
+    final String from = _requestedLocation(state);
+    return Uri(
+      path: authPath,
+      queryParameters: from == ConsoleDestination.overview.path
+          ? null
+          : <String, String>{'from': from},
+    ).toString();
+  }
+
+  static String _restoreAuthenticatedDestination(GoRouterState state) {
+    final String? from = state.uri.queryParameters['from'];
+    if (from == null || from.isEmpty) {
+      return ConsoleDestination.overview.path;
+    }
+    return from;
+  }
+
+  static String _requestedLocation(GoRouterState state) {
+    final String path = state.uri.path;
+    final bool isAuthRoute =
+        path == bootstrapPath ||
+        path == signInPath ||
+        path == unauthorizedPath ||
+        path == sessionExpiredPath;
+    if (isAuthRoute) {
+      return state.uri.queryParameters['from'] ?? ConsoleDestination.overview.path;
+    }
+    if (path == '/') {
+      return ConsoleDestination.overview.path;
+    }
+    return state.uri.toString();
   }
 
   void dispose() {

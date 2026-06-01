@@ -224,14 +224,15 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
         title: 'Repeated save failures in Core platform',
         subtitle: 'Integrity-risking cases are still open',
         severity: OverviewSeverity.critical,
-        routePath: '/issues',
+        routePath:
+            '/issues?q=saveDraft%2Fnetwork-timeout&selectedIssue=saveDraft%2Fnetwork-timeout',
         incidentCount: 11,
       ),
       _QueueSeed(
         title: 'Snapshot recovery gap in Checkout',
         subtitle: 'Recovery payloads missing in recent cases',
         severity: OverviewSeverity.high,
-        routePath: '/cases',
+        routePath: '/cases?issue=checkout%2Fmissing-snapshot',
         incidentCount: 4,
       ),
     ],
@@ -245,7 +246,7 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
       _PostureSeed(
         title: 'Data integrity watch',
         description: 'Recovery hints exist, but unresolved cases are still stacked.',
-        targetPath: '/cases',
+        targetPath: '/cases?issue=checkout%2Fmissing-snapshot',
         tone: OverviewPostureTone.critical,
       ),
     ],
@@ -263,7 +264,8 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
         title: 'Session expiry loop in Customer portal',
         subtitle: 'Users are bouncing back to sign-in repeatedly',
         severity: OverviewSeverity.high,
-        routePath: '/issues',
+        routePath:
+            '/issues?q=auth%2Fsession-expired&selectedIssue=auth%2Fsession-expired',
         incidentCount: 8,
       ),
     ],
@@ -271,7 +273,7 @@ const Map<String, _ProjectSeed> _projectSeeds = <String, _ProjectSeed>{
       _PostureSeed(
         title: 'Stale unresolved cases',
         description: 'High-priority incidents have not been revisited this morning.',
-        targetPath: '/cases',
+        targetPath: '/cases?issue=auth%2Fsession-expired',
         tone: OverviewPostureTone.attention,
       ),
     ],
