@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:arm_console/src/app/app_router.dart';
+import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +10,15 @@ class ConsoleShell extends StatelessWidget {
   const ConsoleShell({
     required this.currentDestination,
     required this.child,
+    required this.authSession,
+    required this.onSignOut,
     super.key,
   });
 
   final ConsoleDestination currentDestination;
   final Widget child;
+  final AuthSession authSession;
+  final VoidCallback onSignOut;
 
   static const double _compactBreakpoint = 840;
   static const double _extendedRailBreakpoint = 1200;
@@ -40,6 +45,7 @@ class ConsoleShell extends StatelessWidget {
                         context.go(destination.path);
                       },
                       useRail: false,
+                      authSession: authSession,
                     ),
                   ),
                 )
@@ -59,24 +65,23 @@ class ConsoleShell extends StatelessWidget {
                   )
                 : null,
             titleSpacing: isCompact ? 0 : 24,
-            title: _ShellHeader(destination: currentDestination),
+            title: _ShellHeader(
+              destination: currentDestination,
+              authSession: authSession,
+            ),
             actions: <Widget>[
               _ShellSearchField(compact: isCompact),
               const SizedBox(width: 12),
-              if (!isCompact) const _ProjectSwitcherPlaceholder(),
+              if (!isCompact)
+                _ProjectScopeSummary(
+                  scopeLabel: _projectScopeLabel(authSession),
+                ),
               IconButton(
                 tooltip: 'Notifications placeholder',
                 onPressed: () {},
                 icon: const Icon(Icons.notifications_none_rounded),
               ),
-              IconButton(
-                tooltip: 'Session actions placeholder',
-                onPressed: () {},
-                icon: const CircleAvatar(
-                  radius: 14,
-                  child: Icon(Icons.person_outline_rounded, size: 18),
-                ),
-              ),
+              _SessionMenu(email: authSession.email, onSignOut: onSignOut),
               const SizedBox(width: 16),
             ],
           ),
@@ -104,6 +109,7 @@ class ConsoleShell extends StatelessWidget {
                           },
                           useRail: true,
                           extended: useExtendedRail,
+                          authSession: authSession,
                         ),
                       ),
                       Expanded(
@@ -121,12 +127,29 @@ class ConsoleShell extends StatelessWidget {
       },
     );
   }
+
+  String _projectScopeLabel(AuthSession session) {
+    if (session.role == AuthRole.developer) {
+      return 'All projects';
+    }
+
+    if (session.allowedProjectIds.isEmpty) {
+      return 'No assigned projects';
+    }
+
+    if (session.allowedProjectIds.length == 1) {
+      return session.allowedProjectIds.first;
+    }
+
+    return '${session.allowedProjectIds.length} assigned projects';
+  }
 }
 
 class _ShellHeader extends StatelessWidget {
-  const _ShellHeader({required this.destination});
+  const _ShellHeader({required this.destination, required this.authSession});
 
   final ConsoleDestination destination;
+  final AuthSession authSession;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +164,9 @@ class _ShellHeader extends StatelessWidget {
           style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         Text(
-          destination.label,
+          authSession.role == AuthRole.developer
+              ? '${destination.label} · Developer scope'
+              : destination.label,
           style: textTheme.bodySmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -217,8 +242,10 @@ class _ShellSearchField extends StatelessWidget {
   }
 }
 
-class _ProjectSwitcherPlaceholder extends StatelessWidget {
-  const _ProjectSwitcherPlaceholder();
+class _ProjectScopeSummary extends StatelessWidget {
+  const _ProjectScopeSummary({required this.scopeLabel});
+
+  final String scopeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +275,7 @@ class _ProjectSwitcherPlaceholder extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
                 Text(
-                  'All projects',
+                  scopeLabel,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
                     context,
@@ -264,11 +291,48 @@ class _ProjectSwitcherPlaceholder extends StatelessWidget {
   }
 }
 
+class _SessionMenu extends StatelessWidget {
+  const _SessionMenu({required this.email, required this.onSignOut});
+
+  final String? email;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_SessionAction>(
+      tooltip: email ?? 'Session actions',
+      onSelected: (_SessionAction action) {
+        if (action == _SessionAction.signOut) {
+          onSignOut();
+        }
+      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<_SessionAction>>[
+        PopupMenuItem<_SessionAction>(
+          enabled: false,
+          child: Text(email ?? 'Signed in'),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<_SessionAction>(
+          value: _SessionAction.signOut,
+          child: Text('Sign out'),
+        ),
+      ],
+      child: const CircleAvatar(
+        radius: 18,
+        child: Icon(Icons.person_outline_rounded, size: 18),
+      ),
+    );
+  }
+}
+
+enum _SessionAction { signOut }
+
 class _ShellNavigation extends StatelessWidget {
   const _ShellNavigation({
     required this.currentDestination,
     required this.onSelect,
     required this.useRail,
+    required this.authSession,
     this.extended = false,
   });
 
@@ -276,6 +340,7 @@ class _ShellNavigation extends StatelessWidget {
   final ValueChanged<ConsoleDestination> onSelect;
   final bool useRail;
   final bool extended;
+  final AuthSession authSession;
 
   @override
   Widget build(BuildContext context) {
@@ -313,8 +378,9 @@ class _ShellNavigation extends StatelessWidget {
           ConsoleSurface(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Read-only console surfaces keep investigation flows separate '
-              'from project data mutations.',
+              authSession.role == AuthRole.developer
+                  ? 'Developer claims unlock cross-project access across the console.'
+                  : 'Project-admin sessions stay limited to assigned projects.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -346,7 +412,15 @@ class _ShellNavigation extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const _ProjectSwitcherPlaceholder(),
+          _ProjectScopeSummary(
+            scopeLabel: authSession.role == AuthRole.developer
+                ? 'All projects'
+                : authSession.allowedProjectIds.isEmpty
+                ? 'No assigned projects'
+                : authSession.allowedProjectIds.length == 1
+                ? authSession.allowedProjectIds.first
+                : '${authSession.allowedProjectIds.length} assigned projects',
+          ),
         ],
       ),
     );

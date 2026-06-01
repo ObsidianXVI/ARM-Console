@@ -1,62 +1,6 @@
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 
-class SignInPage extends StatelessWidget {
-  const SignInPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.surfaceContainerLowest,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ConsoleFormSection(
-              title: 'ARM Console sign in',
-              description:
-                  'Authentication wiring arrives in Feature 1.2. This stub keeps '
-                  'the route map ready for guarded navigation and web reloads.',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Signed-out state placeholder',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Use this route for session bootstrap, session expiry, and '
-                    'recovery flows once Firebase Auth is wired in.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.lock_open_rounded),
-                    label: const Text('Sign in coming soon'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class OverviewPage extends StatelessWidget {
   const OverviewPage({super.key});
 
@@ -131,46 +75,43 @@ class OverviewPage extends StatelessWidget {
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final bool split = constraints.maxWidth >= 1080;
-              final List<Widget> panels = <Widget>[
-                Expanded(
-                  child: ConsoleSurface(
-                    title: 'Urgent queues',
-                    description:
-                        'High-signal sections are prioritised over passive KPI '
-                        'tiles so the first screen leads to action.',
-                    child: const _TriageList(),
-                  ),
+              final Widget urgentQueuesPanel = ConsoleSurface(
+                title: 'Urgent queues',
+                description:
+                    'High-signal sections are prioritised over passive KPI '
+                    'tiles so the first screen leads to action.',
+                child: const _TriageList(),
+              );
+              final Widget posturePanel = ConsoleSurface(
+                title: 'Recent system posture',
+                description:
+                    'Shared content states are reusable across sparse, '
+                    'loading, and restricted screens.',
+                child: const ConsoleStateView.empty(
+                  title: 'No new anomaly spikes',
+                  message:
+                      'When a project becomes noisy, the overview will '
+                      'surface the affected fingerprints here first.',
                 ),
-                const SizedBox(width: 16, height: 16),
-                Expanded(
-                  child: ConsoleSurface(
-                    title: 'Recent system posture',
-                    description:
-                        'Shared content states are reusable across sparse, '
-                        'loading, and restricted screens.',
-                    child: const ConsoleStateView.empty(
-                      title: 'No new anomaly spikes',
-                      message:
-                          'When a project becomes noisy, the overview will '
-                          'surface the affected fingerprints here first.',
-                    ),
-                  ),
-                ),
-              ];
+              );
 
               if (split) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: panels,
+                  children: <Widget>[
+                    Expanded(child: urgentQueuesPanel),
+                    const SizedBox(width: 16),
+                    Expanded(child: posturePanel),
+                  ],
                 );
               }
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  panels.first,
+                  urgentQueuesPanel,
                   const SizedBox(height: 16),
-                  panels.last,
+                  posturePanel,
                 ],
               );
             },

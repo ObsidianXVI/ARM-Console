@@ -341,15 +341,6 @@ class ConsoleDataTableCard extends StatelessWidget {
 }
 
 class ConsoleStateView extends StatelessWidget {
-  const ConsoleStateView._({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.actionLabel,
-    required this.onAction,
-    super.key,
-  });
-
   const ConsoleStateView.loading({
     this.title = 'Loading data',
     this.message = 'Preparing the latest telemetry and investigation context.',

@@ -1,36 +1,37 @@
 # CURRENT TASK
 
 ## Release · Feature · Task
-Release 1 · Feature 1.1 · Console Shell & Design System
+Release 1 · Feature 1.2 · Authentication & Access Control
 
 ## Status
 COMPLETED
 
 ## What was done last session
-Project brief, release scaffolding, and feature specs were generated. No product code for the shell has been implemented yet.
+Feature 1.1 was completed and committed. The app now has the routed ARM Console shell, shared primitives, and baseline widget coverage.
 
 ## What was done this session
-- Reviewed `README.md`, `AGENTS.md`, and the generated feature briefs.
-- Selected `_dev/features/feat-1-1.md` as the first active implementation slice.
-- Replaced the broken Flutter template with a routed ARM Console shell using `go_router`.
-- Added a shared responsive frame with top app bar, rail/drawer navigation, content slot, project-switcher placeholder, and session/search placeholders.
-- Added shared Material 3 theme tokens, reusable admin-console surface widgets, and shared loading/empty/error/no-access states.
-- Added widget coverage for shell routing and shared content states.
+- Reviewed the user’s answers in `DECISIONS_NEEDED.md`.
+- Began Feature 1.2 implementation planning around Firebase Auth, client-side access control, console-owned Firestore config data, and developer claims.
+- Promoted answered architecture items into `DECISIONS.md`.
+- Added commit-safe Firebase bootstrap and auth configuration loading through `lib/firebase_options.dart` and `app_bootstrap.dart`.
+- Implemented Firebase Auth and access-control domain code with signed-out, authenticated, unauthorized, and session-expired states.
+- Added guarded routes for `/boot`, `/sign-in`, `/unauthorized`, and `/session-expired`.
+- Wired the shared shell to signed-in session scope and sign-out actions.
+- Added auth controller unit tests and auth-routing widget tests.
 - Ran static analysis and widget tests successfully.
-- Recorded upcoming auth and multi-project architecture questions in `DECISIONS_NEEDED.md`.
 
 ## Remaining work this session
 None.
 
 ## Definition of done
-- [x] ARM Console has a routed shared shell instead of the default Flutter template
-- [x] Material 3 theme and shared surface primitives are in place
-- [x] desktop and mobile web navigation both work from the same code path
-- [x] shared loading, empty, error, and no-access states exist
-- [x] baseline shell tests and analysis pass
+- [x] Firebase Auth is wired in through environment configuration
+- [x] signed-in and signed-out states are implemented
+- [x] project access is scoped correctly for developer vs admin users
+- [x] unauthorized access paths show explicit UX instead of failing silently
+- [x] auth tests and analysis pass
 
 ## Next task after this one
-Feature 1.2 — Authentication & Access Control
+Feature 1.3 — Project Directory & Configuration
 
 ## Blocked on / decisions needed
-Feature 1.1 is unblocked and complete. Feature 1.2 should start after the auth/access architecture questions recorded in `DECISIONS_NEEDED.md` are answered.
+No blockers recorded.

@@ -1,4 +1,7 @@
 import 'package:arm_console/src/app/console_shell.dart';
+import 'package:arm_console/src/features/auth/auth_controller.dart';
+import 'package:arm_console/src/features/auth/auth_pages.dart';
+import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/console_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -55,7 +58,7 @@ enum ConsoleDestination {
 
   static ConsoleDestination fromPath(String path) {
     return ConsoleDestination.values.firstWhere(
-      (destination) =>
+      (ConsoleDestination destination) =>
           path == destination.path || path.startsWith('${destination.path}/'),
       orElse: () => ConsoleDestination.overview,
     );
@@ -63,50 +66,118 @@ enum ConsoleDestination {
 }
 
 final class AppRouter {
-  static final router = GoRouter(
-    initialLocation: ConsoleDestination.overview.path,
-    routes: <RouteBase>[
-      GoRoute(path: '/', redirect: (_, _) => ConsoleDestination.overview.path),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInPage()),
-      ShellRoute(
-        builder: (BuildContext context, GoRouterState state, Widget child) {
-          return ConsoleShell(
-            currentDestination: ConsoleDestination.fromPath(state.uri.path),
-            child: child,
-          );
-        },
-        routes: <RouteBase>[
-          GoRoute(
-            path: ConsoleDestination.overview.path,
-            builder: (_, _) => const OverviewPage(),
-          ),
-          GoRoute(
-            path: ConsoleDestination.projects.path,
-            builder: (_, _) => const ProjectsPage(),
-          ),
-          GoRoute(
-            path: ConsoleDestination.issues.path,
-            builder: (_, _) => const IssuesPage(),
-          ),
-          GoRoute(
-            path: ConsoleDestination.cases.path,
-            builder: (_, _) => const CasesPage(),
-          ),
-          GoRoute(
-            path: ConsoleDestination.reports.path,
-            builder: (_, _) => const ReportsPage(),
-          ),
-          GoRoute(
-            path: ConsoleDestination.settings.path,
-            builder: (_, _) => const SettingsPage(),
-          ),
-        ],
-      ),
-    ],
-    errorBuilder: (_, GoRouterState state) {
-      return RouterErrorPage(error: state.error);
-    },
-  );
+  AppRouter({
+    required AuthController authController,
+    String initialLocation = '/overview',
+  }) : router = GoRouter(
+         initialLocation: initialLocation,
+         refreshListenable: authController,
+         redirect: (BuildContext context, GoRouterState state) {
+           return _redirectForSession(authController.session, state);
+         },
+         routes: <RouteBase>[
+           GoRoute(
+             path: '/',
+             redirect: (_, _) => ConsoleDestination.overview.path,
+           ),
+           GoRoute(
+             path: bootstrapPath,
+             builder: (_, _) => const AuthBootstrapPage(),
+           ),
+           GoRoute(
+             path: signInPath,
+             builder: (_, _) => SignInPage(authController: authController),
+           ),
+           GoRoute(
+             path: unauthorizedPath,
+             builder: (_, _) =>
+                 UnauthorizedPage(authController: authController),
+           ),
+           GoRoute(
+             path: sessionExpiredPath,
+             builder: (_, _) =>
+                 SessionExpiredPage(authController: authController),
+           ),
+           ShellRoute(
+             builder:
+                 (BuildContext context, GoRouterState state, Widget child) {
+                   return ConsoleShell(
+                     currentDestination: ConsoleDestination.fromPath(
+                       state.uri.path,
+                     ),
+                     authSession: authController.session,
+                     onSignOut: () {
+                       authController.signOut();
+                     },
+                     child: child,
+                   );
+                 },
+             routes: <RouteBase>[
+               GoRoute(
+                 path: ConsoleDestination.overview.path,
+                 builder: (_, _) => const OverviewPage(),
+               ),
+               GoRoute(
+                 path: ConsoleDestination.projects.path,
+                 builder: (_, _) => const ProjectsPage(),
+               ),
+               GoRoute(
+                 path: ConsoleDestination.issues.path,
+                 builder: (_, _) => const IssuesPage(),
+               ),
+               GoRoute(
+                 path: ConsoleDestination.cases.path,
+                 builder: (_, _) => const CasesPage(),
+               ),
+               GoRoute(
+                 path: ConsoleDestination.reports.path,
+                 builder: (_, _) => const ReportsPage(),
+               ),
+               GoRoute(
+                 path: ConsoleDestination.settings.path,
+                 builder: (_, _) => const SettingsPage(),
+               ),
+             ],
+           ),
+         ],
+         errorBuilder: (_, GoRouterState state) {
+           return RouterErrorPage(error: state.error);
+         },
+       );
 
-  const AppRouter._();
+  static const String bootstrapPath = '/boot';
+  static const String signInPath = '/sign-in';
+  static const String unauthorizedPath = '/unauthorized';
+  static const String sessionExpiredPath = '/session-expired';
+
+  final GoRouter router;
+
+  static String? _redirectForSession(AuthSession session, GoRouterState state) {
+    final String path = state.uri.path;
+    final bool isBootstrapRoute = path == bootstrapPath;
+    final bool isSignInRoute = path == signInPath;
+    final bool isUnauthorizedRoute = path == unauthorizedPath;
+    final bool isSessionExpiredRoute = path == sessionExpiredPath;
+    final bool isAuthFlowRoute =
+        isBootstrapRoute ||
+        isSignInRoute ||
+        isUnauthorizedRoute ||
+        isSessionExpiredRoute;
+
+    return switch (session.stage) {
+      AuthStage.bootstrapping => isBootstrapRoute ? null : bootstrapPath,
+      AuthStage.signedOut => isSignInRoute ? null : signInPath,
+      AuthStage.sessionExpired =>
+        isSessionExpiredRoute ? null : sessionExpiredPath,
+      AuthStage.unauthorized => isUnauthorizedRoute ? null : unauthorizedPath,
+      AuthStage.authenticated =>
+        isAuthFlowRoute || path == '/'
+            ? ConsoleDestination.overview.path
+            : null,
+    };
+  }
+
+  void dispose() {
+    router.dispose();
+  }
 }

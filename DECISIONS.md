@@ -1,3 +1,23 @@
 # DECISIONS
 
-No settled decisions recorded yet.
+## Authentication and Access
+
+1. ARM Console uses Firebase Auth on the client. Separate monitored projects will later be accessed by their own Firebase credentials from the client side instead of going through a proxy backend.
+
+2. ARM Console is allowed to maintain its own Firestore data for console-specific configuration such as project registry records and admin allowlists.
+
+3. Developer-level superuser access is derived from Firebase Auth custom claims. The client will trust those claims for the current milestone.
+
+4. Authorization remains client-side for now. If this proves too weak or impractical once multi-project reads are wired in, the backend option will be revisited.
+
+## Data and Runtime Strategy
+
+5. Separate Firebase app instances for monitored projects will be initialized on the client side as needed.
+
+6. Cross-project aggregation is computed on demand in the client and cached in saved values between refreshes unless later query efficiency work changes that approach.
+
+7. The repo keeps a commit-safe `lib/firebase_options.dart` provider that reads local build-time Firebase values instead of committing live credentials. Firestore rules remain the real security boundary.
+
+8. The current developer superuser claim check accepts the truthy custom claim keys `arm_console_superuser`, `armConsoleSuperuser`, or `superuser`.
+
+9. The current console-side admin access lookup uses the Firestore collection `console_access`, keyed by normalized email, with project ids read from `projectIds` or `projects`.

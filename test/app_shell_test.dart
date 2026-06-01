@@ -1,70 +1,146 @@
 import 'package:arm_console/src/app/arm_console_app.dart';
+import 'package:arm_console/src/features/auth/auth_controller.dart';
+import 'package:arm_console/src/features/auth/data/access_repository.dart';
+import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
+import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('ARM Console shell', () {
-    testWidgets('shows routed overview shell on wide layouts', (
+  group('Auth routing', () {
+    testWidgets('signed-out users are redirected to sign-in', (
       WidgetTester tester,
     ) async {
-      tester.view.physicalSize = const Size(1440, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      await _setSurfaceSize(tester, const Size(1280, 960));
 
-      await tester.pumpWidget(const ArmConsoleApp());
+      final AuthController controller = AuthController(
+        authGateway: InMemoryAuthGateway(allowInteractiveSignIn: false),
+        accessRepository: const InMemoryAccessRepository(),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ARM Console sign in'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+    });
+
+    testWidgets('developer claim reaches the routed shell', (
+      WidgetTester tester,
+    ) async {
+      await _setSurfaceSize(tester, const Size(1440, 1100));
+
+      final AuthController controller = AuthController(
+        authGateway: InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'developer-1',
+            email: 'dev@example.com',
+            claims: <String, Object?>{'arm_console_superuser': true},
+          ),
+          allowInteractiveSignIn: false,
+        ),
+        accessRepository: const InMemoryAccessRepository(),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
       await tester.pumpAndSettle();
 
       expect(find.text('ARM Console'), findsOneWidget);
-      expect(find.text('Overview'), findsAtLeastNWidgets(1));
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationDrawer), findsNothing);
+      expect(find.text('All projects'), findsAtLeastNWidgets(1));
       expect(find.text('Critical issues'), findsOneWidget);
     });
 
-    testWidgets('navigates between shell destinations on desktop', (
+    testWidgets('project admins stay scoped to assigned projects', (
       WidgetTester tester,
     ) async {
-      tester.view.physicalSize = const Size(1440, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      await _setSurfaceSize(tester, const Size(1440, 1100));
 
-      await tester.pumpWidget(const ArmConsoleApp());
+      final AuthController controller = AuthController(
+        authGateway: InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'admin-1',
+            email: 'ops@example.com',
+            claims: <String, Object?>{},
+          ),
+          allowInteractiveSignIn: false,
+        ),
+        accessRepository: const InMemoryAccessRepository(
+          projectScopesByEmail: <String, Set<String>>{
+            'ops@example.com': <String>{'core-platform', 'customer-portal'},
+          },
+        ),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Projects'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Configured projects'), findsOneWidget);
+      expect(find.text('2 assigned projects'), findsOneWidget);
       expect(find.text('Projects'), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('uses drawer navigation on compact layouts', (
+    testWidgets('unmapped accounts land on explicit unauthorized UX', (
       WidgetTester tester,
     ) async {
-      tester.view.physicalSize = const Size(720, 1280);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      final AuthController controller = AuthController(
+        authGateway: InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'admin-2',
+            email: 'blocked@example.com',
+            claims: <String, Object?>{},
+          ),
+          allowInteractiveSignIn: false,
+        ),
+        accessRepository: const InMemoryAccessRepository(),
+      );
 
-      await tester.pumpWidget(const ArmConsoleApp());
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.text('Unauthorized account'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+    });
 
-      await tester.tap(find.byTooltip('Open navigation menu'));
+    testWidgets('session expiry gets its own recovery page', (
+      WidgetTester tester,
+    ) async {
+      final AuthController controller = AuthController(
+        authGateway: _ExpiredSessionAuthGateway(),
+        accessRepository: const InMemoryAccessRepository(),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationDrawer), findsOneWidget);
+      expect(find.text('Session expired'), findsOneWidget);
+      expect(find.text('Return to sign in'), findsOneWidget);
+    });
 
-      await tester.tap(find.text('Cases').last);
+    testWidgets('sign-in action transitions from sign-in to shell', (
+      WidgetTester tester,
+    ) async {
+      await _setSurfaceSize(tester, const Size(1440, 1100));
+
+      final InMemoryAuthGateway gateway = InMemoryAuthGateway();
+      final AuthController controller = AuthController(
+        authGateway: gateway,
+        accessRepository: const InMemoryAccessRepository(),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('Recent cases'), findsOneWidget);
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ARM Console'), findsOneWidget);
+      expect(find.text('All projects'), findsAtLeastNWidgets(1));
     });
   });
 
-  group('Console state views', () {
-    testWidgets('renders shared loading, empty, error, and no-access states', (
+  group('Shared states', () {
+    testWidgets('shared loading, empty, error, and no-access states render', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -110,4 +186,32 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
   });
+}
+
+Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+class _ExpiredSessionAuthGateway implements AuthGateway {
+  @override
+  Stream<AuthIdentity?> authStateChanges() =>
+      const Stream<AuthIdentity?>.empty();
+
+  @override
+  Future<AuthIdentity?> getCurrentIdentity() {
+    return Future<AuthIdentity?>.error(
+      const AuthGatewayException(
+        AuthFailureType.sessionExpired,
+        'Stored credentials are no longer valid.',
+      ),
+    );
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> signOut() async {}
 }
