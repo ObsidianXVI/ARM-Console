@@ -1,4 +1,5 @@
 import 'package:arm_console/src/features/explorer/domain/explorer_models.dart';
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
 
 enum ReportEnvironmentFilter {
   all('All environments', 'all'),
@@ -87,11 +88,13 @@ class ReportProjectReference {
     required this.id,
     required this.name,
     required this.environmentLabel,
+    this.firebaseConfig,
   });
 
   final String id;
   final String name;
   final String environmentLabel;
+  final ProjectFirebaseConfig? firebaseConfig;
 }
 
 class ReportTrendPoint {

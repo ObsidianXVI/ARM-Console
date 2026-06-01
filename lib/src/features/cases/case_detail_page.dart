@@ -12,7 +12,7 @@ class CaseDetailPage extends StatelessWidget {
   const CaseDetailPage({
     required this.projectController,
     required this.caseId,
-    this.repository = const InMemoryExplorerRepository(),
+    this.repository = const AdaptiveExplorerRepository(),
     super.key,
   });
 
@@ -53,8 +53,9 @@ class CaseDetailPage extends StatelessWidget {
       );
     }
 
-    final List<ConsoleProject> visibleProjects =
-        projectController.visibleProjects.toList();
+    final List<ConsoleProject> visibleProjects = projectController
+        .visibleProjects
+        .toList();
     if (visibleProjects.isEmpty) {
       return const SizedBox(
         height: 480,
@@ -66,25 +67,19 @@ class CaseDetailPage extends StatelessWidget {
       );
     }
 
-    final Set<String> visibleProjectIds = visibleProjects
-        .map((ConsoleProject project) => project.id)
-        .toSet();
-
     return FutureBuilder<CaseDetailRecord?>(
       future: repository.loadCaseDetail(
         caseId: caseId,
-        visibleProjectIds: visibleProjectIds,
+        visibleProjects: visibleProjects,
       ),
-      builder: (
-        BuildContext context,
-        AsyncSnapshot<CaseDetailRecord?> snapshot,
-      ) {
+      builder: (BuildContext context, AsyncSnapshot<CaseDetailRecord?> snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox(
             height: 480,
             child: ConsoleStateView.loading(
               title: 'Loading case workspace',
-              message: 'Restoring the case evidence bundle from the seeded data layer.',
+              message:
+                  'Restoring the case evidence bundle from the seeded data layer.',
             ),
           );
         }
@@ -232,11 +227,20 @@ class _CaseHero extends StatelessWidget {
             runSpacing: 12,
             children: <Widget>[
               _HeroPill(label: 'Issue', value: detail.issueRecord.fingerprint),
-              _HeroPill(label: 'Project', value: detail.caseRecord.projectLabel),
-              _HeroPill(label: 'Severity', value: detail.caseRecord.severity.label),
+              _HeroPill(
+                label: 'Project',
+                value: detail.caseRecord.projectLabel,
+              ),
+              _HeroPill(
+                label: 'Severity',
+                value: detail.caseRecord.severity.label,
+              ),
               _HeroPill(label: 'Status', value: detail.caseRecord.status.label),
               _HeroPill(label: 'Detected', value: detail.detectedLabel),
-              _HeroPill(label: 'Follow-up', value: detail.caseRecord.followUpId),
+              _HeroPill(
+                label: 'Follow-up',
+                value: detail.caseRecord.followUpId,
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -447,9 +451,8 @@ class _TelemetrySurface extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Console log',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     TextButton.icon(
@@ -470,7 +473,9 @@ class _TelemetrySurface extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 if (detail.consoleLogs.isEmpty)
-                  const Text('No console log lines were preserved for this case.')
+                  const Text(
+                    'No console log lines were preserved for this case.',
+                  )
                 else
                   Column(
                     children: detail.consoleLogs
@@ -639,11 +644,7 @@ class _EvidenceCard extends StatelessWidget {
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              Text(
-                asset.caption,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text(asset.caption, maxLines: 3, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 12),
               Text(
                 '${asset.capturedLabel} · ${asset.sourceLabel}',
@@ -736,9 +737,9 @@ class _CodePanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -812,20 +813,21 @@ class _LogTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ({Color background, Color foreground}) palette = switch (entry.level) {
-      CaseLogLevel.error => (
-        background: const Color(0xFFFDECEA),
-        foreground: const Color(0xFFB3261E),
-      ),
-      CaseLogLevel.warning => (
-        background: const Color(0xFFFFF4E5),
-        foreground: const Color(0xFF8D5C00),
-      ),
-      CaseLogLevel.info => (
-        background: Theme.of(context).colorScheme.primaryContainer,
-        foreground: Theme.of(context).colorScheme.onPrimaryContainer,
-      ),
-    };
+    final ({Color background, Color foreground}) palette =
+        switch (entry.level) {
+          CaseLogLevel.error => (
+            background: const Color(0xFFFDECEA),
+            foreground: const Color(0xFFB3261E),
+          ),
+          CaseLogLevel.warning => (
+            background: const Color(0xFFFFF4E5),
+            foreground: const Color(0xFF8D5C00),
+          ),
+          CaseLogLevel.info => (
+            background: Theme.of(context).colorScheme.primaryContainer,
+            foreground: Theme.of(context).colorScheme.onPrimaryContainer,
+          ),
+        };
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -892,9 +894,9 @@ Future<void> _copyValue(
   if (!context.mounted) {
     return;
   }
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('$label copied')),
-  );
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text('$label copied')));
 }
 
 Future<void> _showAssetDialog(

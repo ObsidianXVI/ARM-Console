@@ -1,22 +1,25 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:arm_console/src/features/arm_data/data/arm_telemetry_gateway.dart';
 import 'package:arm_console/src/features/cases/case_detail_models.dart';
 import 'package:arm_console/src/features/explorer/domain/explorer_models.dart';
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
 
 abstract interface class ExplorerRepository {
   Future<IssuesResult> loadIssues({
     required IssuesQuery query,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   });
 
   Future<CasesResult> loadCases({
     required CasesQuery query,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   });
 
   Future<CaseDetailRecord?> loadCaseDetail({
     required String caseId,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   });
 }
 
@@ -26,162 +29,791 @@ class InMemoryExplorerRepository implements ExplorerRepository {
   @override
   Future<IssuesResult> loadIssues({
     required IssuesQuery query,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   }) async {
-    final List<IssueRecord> filtered = _issues
-        .where((IssueRecord issue) => visibleProjectIds.contains(issue.projectId))
-        .where(
-          (IssueRecord issue) =>
-              query.projectId == null || issue.projectId == query.projectId,
-        )
-        .where(
-          (IssueRecord issue) =>
-              issue.lastSeenMinutesAgo <= query.range.maxAgeMinutes,
-        )
-        .where(
-          (IssueRecord issue) => query.severityFilter.allows(issue.severity),
-        )
-        .where((IssueRecord issue) => query.status.allows(issue.status))
-        .where((IssueRecord issue) => _matchesIssueSearch(issue, query.search))
-        .toList();
-
-    filtered.sort((IssueRecord left, IssueRecord right) {
-      return switch (query.sort) {
-        IssueSort.latestActivity =>
-          left.lastSeenMinutesAgo.compareTo(right.lastSeenMinutesAgo),
-        IssueSort.severity =>
-          right.severity.rank.compareTo(left.severity.rank) != 0
-              ? right.severity.rank.compareTo(left.severity.rank)
-              : left.lastSeenMinutesAgo.compareTo(right.lastSeenMinutesAgo),
-        IssueSort.firstSeen =>
-          right.firstSeenMinutesAgo.compareTo(left.firstSeenMinutesAgo),
-        IssueSort.caseCount => right.totalCases.compareTo(left.totalCases),
-      };
-    });
-
-    final IssueRecord? selectedIssue = query.selectedIssueId == null
-        ? null
-        : filtered.cast<IssueRecord?>().firstWhere(
-            (IssueRecord? issue) => issue?.issueId == query.selectedIssueId,
-            orElse: () => null,
-          );
-
-    return IssuesResult(
-      records: _slicePage(filtered, query.page, query.pageSize),
-      totalCount: filtered.length,
-      currentPage: _clampPage(filtered.length, query.page, query.pageSize),
-      totalPages: _pageCount(filtered.length, query.pageSize),
-      selectedIssue: selectedIssue,
+    final Set<String> visibleProjectIds = visibleProjects
+        .map((ConsoleProject project) => project.id)
+        .toSet();
+    return _buildIssuesResult(
+      records: _issues
+          .where(
+            (IssueRecord issue) => visibleProjectIds.contains(issue.projectId),
+          )
+          .toList(),
+      query: query,
     );
   }
 
   @override
   Future<CasesResult> loadCases({
     required CasesQuery query,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   }) async {
-    final List<CaseRecord> filtered = _cases
-        .where((CaseRecord record) => visibleProjectIds.contains(record.projectId))
+    final Set<String> visibleProjectIds = visibleProjects
+        .map((ConsoleProject project) => project.id)
+        .toSet();
+    final List<IssueRecord> scopedIssues = _issues
         .where(
-          (CaseRecord record) =>
-              query.projectId == null || record.projectId == query.projectId,
+          (IssueRecord issue) => visibleProjectIds.contains(issue.projectId),
         )
-        .where(
-          (CaseRecord record) =>
-              record.reportedMinutesAgo <= query.range.maxAgeMinutes,
-        )
-        .where(
-          (CaseRecord record) => query.severityFilter.allows(record.severity),
-        )
-        .where(
-          (CaseRecord record) =>
-              query.issueId == null || record.issueId == query.issueId,
-        )
-        .where((CaseRecord record) => _matchesCaseSearch(record, query.search))
         .toList();
-
-    filtered.sort((CaseRecord left, CaseRecord right) {
-      return switch (query.sort) {
-        CaseSort.reportedAt =>
-          left.reportedMinutesAgo.compareTo(right.reportedMinutesAgo),
-        CaseSort.severity =>
-          right.severity.rank.compareTo(left.severity.rank) != 0
-              ? right.severity.rank.compareTo(left.severity.rank)
-              : left.reportedMinutesAgo.compareTo(right.reportedMinutesAgo),
-        CaseSort.caseId => right.caseId.compareTo(left.caseId),
-      };
-    });
-
-    final CaseRecord? selectedCase = query.selectedCase == null
-        ? null
-        : filtered.cast<CaseRecord?>().firstWhere(
-            (CaseRecord? record) => record?.caseId == query.selectedCase,
-            orElse: () => null,
-          );
-
-    final IssueRecord? issueFilterIssue = query.issueId == null
-        ? null
-        : _issues.cast<IssueRecord?>().firstWhere(
-            (IssueRecord? issue) =>
-                issue != null &&
-                visibleProjectIds.contains(issue.projectId) &&
-                issue.issueId == query.issueId,
-            orElse: () => null,
-          );
-
-    return CasesResult(
-      records: _slicePage(filtered, query.page, query.pageSize),
-      totalCount: filtered.length,
-      currentPage: _clampPage(filtered.length, query.page, query.pageSize),
-      totalPages: _pageCount(filtered.length, query.pageSize),
-      selectedCase: selectedCase,
-      issueFilterIssue: issueFilterIssue,
+    return _buildCasesResult(
+      records: _cases
+          .where(
+            (CaseRecord record) => visibleProjectIds.contains(record.projectId),
+          )
+          .toList(),
+      issues: scopedIssues,
+      query: query,
     );
   }
 
   @override
   Future<CaseDetailRecord?> loadCaseDetail({
     required String caseId,
-    required Set<String> visibleProjectIds,
+    required List<ConsoleProject> visibleProjects,
   }) async {
-    final CaseRecord? caseRecord = _cases.cast<CaseRecord?>().firstWhere(
-      (CaseRecord? record) =>
-          record != null &&
-          visibleProjectIds.contains(record.projectId) &&
-          record.caseId == caseId,
-      orElse: () => null,
-    );
-    if (caseRecord == null) {
-      return null;
-    }
-
-    final IssueRecord issueRecord = _issues.firstWhere(
-      (IssueRecord issue) => issue.issueId == caseRecord.issueId,
-    );
-    final _CaseDetailSeed? seed = _caseDetails[caseId];
-    if (seed == null) {
-      return _fallbackCaseDetail(caseRecord, issueRecord);
-    }
-
-    return CaseDetailRecord(
-      caseRecord: caseRecord,
-      issueRecord: issueRecord,
-      environmentLabel: seed.environmentLabel,
-      detectedLabel: seed.detectedLabel,
-      lastUpdatedLabel: seed.lastUpdatedLabel,
-      customerImpact: seed.customerImpact,
-      narrative: seed.narrative,
-      traceSummary: seed.traceSummary,
-      traceBody: seed.traceBody,
-      consoleLogs: seed.consoleLogs,
-      contextFields: seed.contextFields,
-      snapshotTitle: seed.snapshotTitle,
-      snapshotJson: seed.snapshotJson,
-      recoveryHints: seed.recoveryHints,
-      evidenceAssets: seed.evidenceAssets,
-      missingEvidenceNotes: seed.missingEvidenceNotes,
+    final Set<String> visibleProjectIds = visibleProjects
+        .map((ConsoleProject project) => project.id)
+        .toSet();
+    return _loadSeededCaseDetail(
+      caseId: caseId,
+      visibleProjectIds: visibleProjectIds,
     );
   }
+}
+
+class AdaptiveExplorerRepository implements ExplorerRepository {
+  const AdaptiveExplorerRepository({ArmTelemetryGateway? gateway})
+    : _gateway = gateway;
+
+  final ArmTelemetryGateway? _gateway;
+
+  static final ArmTelemetryGateway _defaultGateway =
+      FirebaseArmTelemetryGateway();
+
+  ArmTelemetryGateway get _telemetryGateway => _gateway ?? _defaultGateway;
+
+  @override
+  Future<IssuesResult> loadIssues({
+    required IssuesQuery query,
+    required List<ConsoleProject> visibleProjects,
+  }) async {
+    final _ProjectPartition partition = _partitionProjects(visibleProjects);
+    final List<IssueRecord> combinedIssues = <IssueRecord>[
+      ..._issues.where(
+        (IssueRecord issue) =>
+            partition.seededProjectIds.contains(issue.projectId),
+      ),
+    ];
+
+    if (partition.remoteProjects.isNotEmpty) {
+      final List<ArmProjectTelemetry> telemetry = await _telemetryGateway
+          .loadProjectTelemetry(
+            projects: partition.remoteProjects,
+            issueSince: _sinceForExplorerRange(query.range),
+            caseSince: _sinceForExplorerRange(query.range),
+          );
+      for (final ArmProjectTelemetry projectTelemetry in telemetry) {
+        combinedIssues.addAll(_mapRemoteIssues(projectTelemetry));
+      }
+    }
+
+    return _buildIssuesResult(records: combinedIssues, query: query);
+  }
+
+  @override
+  Future<CasesResult> loadCases({
+    required CasesQuery query,
+    required List<ConsoleProject> visibleProjects,
+  }) async {
+    final _ProjectPartition partition = _partitionProjects(visibleProjects);
+    final List<IssueRecord> combinedIssues = <IssueRecord>[
+      ..._issues.where(
+        (IssueRecord issue) =>
+            partition.seededProjectIds.contains(issue.projectId),
+      ),
+    ];
+    final List<CaseRecord> combinedCases = <CaseRecord>[
+      ..._cases.where(
+        (CaseRecord record) =>
+            partition.seededProjectIds.contains(record.projectId),
+      ),
+    ];
+
+    if (partition.remoteProjects.isNotEmpty) {
+      final List<ArmProjectTelemetry> telemetry = await _telemetryGateway
+          .loadProjectTelemetry(
+            projects: partition.remoteProjects,
+            issueSince: _sinceForExplorerRange(query.range),
+            caseSince: _sinceForExplorerRange(query.range),
+          );
+      for (final ArmProjectTelemetry projectTelemetry in telemetry) {
+        combinedIssues.addAll(_mapRemoteIssues(projectTelemetry));
+        combinedCases.addAll(_mapRemoteCases(projectTelemetry));
+      }
+    }
+
+    return _buildCasesResult(
+      records: combinedCases,
+      issues: combinedIssues,
+      query: query,
+    );
+  }
+
+  @override
+  Future<CaseDetailRecord?> loadCaseDetail({
+    required String caseId,
+    required List<ConsoleProject> visibleProjects,
+  }) async {
+    final _ProjectPartition partition = _partitionProjects(visibleProjects);
+
+    if (partition.remoteProjects.isNotEmpty) {
+      final ArmCaseDetailBundle? remoteDetail = await _telemetryGateway
+          .loadCaseDetail(projects: partition.remoteProjects, caseId: caseId);
+      if (remoteDetail != null) {
+        return _mapRemoteCaseDetail(remoteDetail);
+      }
+    }
+
+    if (partition.seededProjectIds.isEmpty) {
+      return null;
+    }
+    return _loadSeededCaseDetail(
+      caseId: caseId,
+      visibleProjectIds: partition.seededProjectIds,
+    );
+  }
+}
+
+IssuesResult _buildIssuesResult({
+  required List<IssueRecord> records,
+  required IssuesQuery query,
+}) {
+  final List<IssueRecord> filtered = records
+      .where(
+        (IssueRecord issue) =>
+            query.projectId == null || issue.projectId == query.projectId,
+      )
+      .where(
+        (IssueRecord issue) =>
+            issue.lastSeenMinutesAgo <= query.range.maxAgeMinutes,
+      )
+      .where((IssueRecord issue) => query.severityFilter.allows(issue.severity))
+      .where((IssueRecord issue) => query.status.allows(issue.status))
+      .where((IssueRecord issue) => _matchesIssueSearch(issue, query.search))
+      .toList();
+
+  filtered.sort((IssueRecord left, IssueRecord right) {
+    return switch (query.sort) {
+      IssueSort.latestActivity => left.lastSeenMinutesAgo.compareTo(
+        right.lastSeenMinutesAgo,
+      ),
+      IssueSort.severity =>
+        right.severity.rank.compareTo(left.severity.rank) != 0
+            ? right.severity.rank.compareTo(left.severity.rank)
+            : left.lastSeenMinutesAgo.compareTo(right.lastSeenMinutesAgo),
+      IssueSort.firstSeen => right.firstSeenMinutesAgo.compareTo(
+        left.firstSeenMinutesAgo,
+      ),
+      IssueSort.caseCount => right.totalCases.compareTo(left.totalCases),
+    };
+  });
+
+  final IssueRecord? selectedIssue = query.selectedIssueId == null
+      ? null
+      : filtered.cast<IssueRecord?>().firstWhere(
+          (IssueRecord? issue) => issue?.issueId == query.selectedIssueId,
+          orElse: () => null,
+        );
+
+  return IssuesResult(
+    records: _slicePage(filtered, query.page, query.pageSize),
+    totalCount: filtered.length,
+    currentPage: _clampPage(filtered.length, query.page, query.pageSize),
+    totalPages: _pageCount(filtered.length, query.pageSize),
+    selectedIssue: selectedIssue,
+  );
+}
+
+CasesResult _buildCasesResult({
+  required List<CaseRecord> records,
+  required List<IssueRecord> issues,
+  required CasesQuery query,
+}) {
+  final List<CaseRecord> filtered = records
+      .where(
+        (CaseRecord record) =>
+            query.projectId == null || record.projectId == query.projectId,
+      )
+      .where(
+        (CaseRecord record) =>
+            record.reportedMinutesAgo <= query.range.maxAgeMinutes,
+      )
+      .where(
+        (CaseRecord record) => query.severityFilter.allows(record.severity),
+      )
+      .where(
+        (CaseRecord record) =>
+            query.issueId == null || record.issueId == query.issueId,
+      )
+      .where((CaseRecord record) => _matchesCaseSearch(record, query.search))
+      .toList();
+
+  filtered.sort((CaseRecord left, CaseRecord right) {
+    return switch (query.sort) {
+      CaseSort.reportedAt => left.reportedMinutesAgo.compareTo(
+        right.reportedMinutesAgo,
+      ),
+      CaseSort.severity =>
+        right.severity.rank.compareTo(left.severity.rank) != 0
+            ? right.severity.rank.compareTo(left.severity.rank)
+            : left.reportedMinutesAgo.compareTo(right.reportedMinutesAgo),
+      CaseSort.caseId => right.caseId.compareTo(left.caseId),
+    };
+  });
+
+  final CaseRecord? selectedCase = query.selectedCase == null
+      ? null
+      : filtered.cast<CaseRecord?>().firstWhere(
+          (CaseRecord? record) => record?.caseId == query.selectedCase,
+          orElse: () => null,
+        );
+
+  final IssueRecord? issueFilterIssue = query.issueId == null
+      ? null
+      : issues.cast<IssueRecord?>().firstWhere(
+          (IssueRecord? issue) => issue?.issueId == query.issueId,
+          orElse: () => null,
+        );
+
+  return CasesResult(
+    records: _slicePage(filtered, query.page, query.pageSize),
+    totalCount: filtered.length,
+    currentPage: _clampPage(filtered.length, query.page, query.pageSize),
+    totalPages: _pageCount(filtered.length, query.pageSize),
+    selectedCase: selectedCase,
+    issueFilterIssue: issueFilterIssue,
+  );
+}
+
+CaseDetailRecord? _loadSeededCaseDetail({
+  required String caseId,
+  required Set<String> visibleProjectIds,
+}) {
+  final CaseRecord? caseRecord = _cases.cast<CaseRecord?>().firstWhere(
+    (CaseRecord? record) =>
+        record != null &&
+        visibleProjectIds.contains(record.projectId) &&
+        record.caseId == caseId,
+    orElse: () => null,
+  );
+  if (caseRecord == null) {
+    return null;
+  }
+
+  final IssueRecord issueRecord = _issues.firstWhere(
+    (IssueRecord issue) => issue.issueId == caseRecord.issueId,
+  );
+  final _CaseDetailSeed? seed = _caseDetails[caseId];
+  if (seed == null) {
+    return _fallbackCaseDetail(caseRecord, issueRecord);
+  }
+
+  return CaseDetailRecord(
+    caseRecord: caseRecord,
+    issueRecord: issueRecord,
+    environmentLabel: seed.environmentLabel,
+    detectedLabel: seed.detectedLabel,
+    lastUpdatedLabel: seed.lastUpdatedLabel,
+    customerImpact: seed.customerImpact,
+    narrative: seed.narrative,
+    traceSummary: seed.traceSummary,
+    traceBody: seed.traceBody,
+    consoleLogs: seed.consoleLogs,
+    contextFields: seed.contextFields,
+    snapshotTitle: seed.snapshotTitle,
+    snapshotJson: seed.snapshotJson,
+    recoveryHints: seed.recoveryHints,
+    evidenceAssets: seed.evidenceAssets,
+    missingEvidenceNotes: seed.missingEvidenceNotes,
+  );
+}
+
+List<IssueRecord> _mapRemoteIssues(ArmProjectTelemetry telemetry) {
+  final Map<String, List<ArmCaseDocument>> casesByIssue =
+      <String, List<ArmCaseDocument>>{};
+  for (final ArmCaseDocument caseDocument in telemetry.cases) {
+    casesByIssue
+        .putIfAbsent(caseDocument.issueId, () => <ArmCaseDocument>[])
+        .add(caseDocument);
+  }
+
+  return telemetry.issues.map((ArmIssueDocument issue) {
+    final List<ArmCaseDocument> issueCases =
+        casesByIssue[issue.issueId] ?? const <ArmCaseDocument>[];
+    final ArmCaseDocument? latestCase = _latestCase(issueCases);
+    final ExplorerSeverity severity = _mapSeverity(issue.severity);
+    final int lastSeenMinutesAgo = _minutesSince(issue.lastSeenAt);
+    return IssueRecord(
+      issueId: issue.issueId,
+      fingerprint: _issueFingerprint(issue, latestCase),
+      title: _issueTitle(issue, latestCase),
+      projectId: telemetry.project.id,
+      projectLabel: telemetry.project.shellLabel,
+      severity: severity,
+      status: _deriveIssueLifecycle(
+        issue: issue,
+        latestCase: latestCase,
+        lastSeenMinutesAgo: lastSeenMinutesAgo,
+      ),
+      firstSeenMinutesAgo: _minutesSince(issue.firstSeenAt),
+      lastSeenMinutesAgo: lastSeenMinutesAgo,
+      totalCases: issue.caseCount,
+      urgencyLabel: _urgencyLabel(severity),
+    );
+  }).toList();
+}
+
+List<CaseRecord> _mapRemoteCases(ArmProjectTelemetry telemetry) {
+  final Map<String, ArmIssueDocument> issuesById = <String, ArmIssueDocument>{
+    for (final ArmIssueDocument issue in telemetry.issues) issue.issueId: issue,
+  };
+
+  return telemetry.cases.map((ArmCaseDocument caseDocument) {
+    final ArmIssueDocument? issue = issuesById[caseDocument.issueId];
+    return CaseRecord(
+      caseId: caseDocument.caseId,
+      issueId: caseDocument.issueId,
+      issueFingerprint: _issueFingerprint(issue, caseDocument),
+      issueTitle: _issueTitle(issue, caseDocument),
+      projectId: telemetry.project.id,
+      projectLabel: telemetry.project.shellLabel,
+      severity: _mapSeverity(caseDocument.severity),
+      reportedMinutesAgo: _minutesSince(caseDocument.createdAt),
+      status: _deriveCaseStatus(caseDocument),
+      followUpId: _followUpId(caseDocument),
+      evidenceCount: _evidenceCount(caseDocument),
+    );
+  }).toList();
+}
+
+CaseDetailRecord _mapRemoteCaseDetail(ArmCaseDetailBundle detail) {
+  final IssueRecord issueRecord = _mapRemoteIssues(
+    ArmProjectTelemetry(
+      project: detail.project,
+      issues: <ArmIssueDocument>[detail.issue],
+      cases: <ArmCaseDocument>[detail.caseDocument],
+    ),
+  ).single;
+  final CaseRecord caseRecord = _mapRemoteCases(
+    ArmProjectTelemetry(
+      project: detail.project,
+      issues: <ArmIssueDocument>[detail.issue],
+      cases: <ArmCaseDocument>[detail.caseDocument],
+    ),
+  ).single;
+  final Map<String, Object?> snapshotData =
+      detail.caseDocument.recoverySnapshot ?? detail.caseDocument.context;
+
+  return CaseDetailRecord(
+    caseRecord: caseRecord,
+    issueRecord: issueRecord,
+    environmentLabel: _environmentLabel(detail.project, detail.caseDocument),
+    detectedLabel: caseRecord.reportedLabel,
+    lastUpdatedLabel: issueRecord.lastSeenLabel,
+    customerImpact: _customerImpact(caseRecord),
+    narrative: _buildNarrative(detail.caseDocument),
+    traceSummary: _traceSummary(detail.caseDocument),
+    traceBody: detail.caseDocument.stackTrace.isEmpty
+        ? detail.caseDocument.message
+        : detail.caseDocument.stackTrace,
+    consoleLogs: _buildConsoleLogs(detail.caseDocument),
+    contextFields: _buildContextFields(detail.caseDocument),
+    snapshotTitle: detail.caseDocument.recoverySnapshot == null
+        ? 'Captured request context'
+        : 'Recovery snapshot',
+    snapshotJson: const JsonEncoder.withIndent('  ').convert(snapshotData),
+    recoveryHints: _buildRecoveryHints(detail.caseDocument),
+    evidenceAssets: _buildEvidenceAssets(detail.caseDocument),
+    missingEvidenceNotes: _buildMissingEvidenceNotes(detail.caseDocument),
+  );
+}
+
+class _ProjectPartition {
+  const _ProjectPartition({
+    required this.remoteProjects,
+    required this.seededProjectIds,
+  });
+
+  final List<ArmMonitoredProject> remoteProjects;
+  final Set<String> seededProjectIds;
+}
+
+_ProjectPartition _partitionProjects(List<ConsoleProject> visibleProjects) {
+  final List<ArmMonitoredProject> remoteProjects = <ArmMonitoredProject>[];
+  final Set<String> seededProjectIds = <String>{};
+  for (final ConsoleProject project in visibleProjects) {
+    if (isRemoteCapableConfig(project.firebaseConfig)) {
+      remoteProjects.add(
+        ArmMonitoredProject(
+          id: project.id,
+          name: project.name,
+          environmentLabel: project.environmentLabel,
+          firebaseConfig: project.firebaseConfig,
+        ),
+      );
+    } else {
+      seededProjectIds.add(project.id);
+    }
+  }
+  return _ProjectPartition(
+    remoteProjects: remoteProjects,
+    seededProjectIds: seededProjectIds,
+  );
+}
+
+DateTime _sinceForExplorerRange(ExplorerDateRange range) {
+  return DateTime.now().subtract(Duration(minutes: range.maxAgeMinutes));
+}
+
+ArmCaseDocument? _latestCase(List<ArmCaseDocument> cases) {
+  if (cases.isEmpty) {
+    return null;
+  }
+  return cases.reduce(
+    (ArmCaseDocument left, ArmCaseDocument right) =>
+        left.createdAt.isAfter(right.createdAt) ? left : right,
+  );
+}
+
+ExplorerSeverity _mapSeverity(String rawSeverity) {
+  return switch (rawSeverity) {
+    'critical' || 'serious' => ExplorerSeverity.critical,
+    'moderate' => ExplorerSeverity.high,
+    _ => ExplorerSeverity.medium,
+  };
+}
+
+IssueLifecycle _deriveIssueLifecycle({
+  required ArmIssueDocument issue,
+  required ArmCaseDocument? latestCase,
+  required int lastSeenMinutesAgo,
+}) {
+  if (latestCase == null) {
+    return IssueLifecycle.open;
+  }
+  if (latestCase.handled && lastSeenMinutesAgo > 24 * 60) {
+    return IssueLifecycle.monitoring;
+  }
+  if (!latestCase.handled &&
+      (lastSeenMinutesAgo <= 60 || issue.caseCount >= 5)) {
+    return IssueLifecycle.open;
+  }
+  return IssueLifecycle.investigating;
+}
+
+CaseTriageStatus _deriveCaseStatus(ArmCaseDocument caseDocument) {
+  final int ageMinutes = _minutesSince(caseDocument.createdAt);
+  if (!caseDocument.handled && ageMinutes <= 30) {
+    return CaseTriageStatus.newCase;
+  }
+  if (!caseDocument.handled) {
+    return CaseTriageStatus.triaging;
+  }
+  if (ageMinutes <= 24 * 60) {
+    return CaseTriageStatus.awaitingFollowUp;
+  }
+  return CaseTriageStatus.stale;
+}
+
+int _minutesSince(DateTime timestamp) {
+  return DateTime.now().difference(timestamp).inMinutes.clamp(0, 365 * 24 * 60);
+}
+
+String _urgencyLabel(ExplorerSeverity severity) {
+  return switch (severity) {
+    ExplorerSeverity.critical => 'Immediate',
+    ExplorerSeverity.high => 'Elevated',
+    ExplorerSeverity.medium => 'Watching',
+  };
+}
+
+String _issueFingerprint(
+  ArmIssueDocument? issue,
+  ArmCaseDocument? caseDocument,
+) {
+  final String fingerprint = caseDocument?.fingerprint.trim() ?? '';
+  if (fingerprint.isNotEmpty) {
+    return fingerprint;
+  }
+  final String feature =
+      issue?.feature.trim() ?? caseDocument?.feature.trim() ?? '';
+  final String operation =
+      issue?.operation.trim() ?? caseDocument?.operation.trim() ?? '';
+  if (feature.isNotEmpty && operation.isNotEmpty) {
+    return '$feature/$operation';
+  }
+  if (feature.isNotEmpty) {
+    return feature;
+  }
+  if (operation.isNotEmpty) {
+    return operation;
+  }
+  return issue?.issueId ?? caseDocument?.issueId ?? 'unknown-issue';
+}
+
+String _issueTitle(ArmIssueDocument? issue, ArmCaseDocument? caseDocument) {
+  final String feature =
+      issue?.feature.trim() ?? caseDocument?.feature.trim() ?? '';
+  final String operation =
+      issue?.operation.trim() ?? caseDocument?.operation.trim() ?? '';
+  if (feature.isNotEmpty && operation.isNotEmpty) {
+    return '${_headline(feature)} ${_headline(operation)} incident';
+  }
+  if (feature.isNotEmpty) {
+    return '${_headline(feature)} incident';
+  }
+  final String message = caseDocument?.message.trim() ?? '';
+  if (message.isNotEmpty) {
+    return message;
+  }
+  return _issueFingerprint(issue, caseDocument);
+}
+
+String _headline(String value) {
+  final String normalized = value.replaceAll(RegExp(r'[_-]+'), ' ').trim();
+  if (normalized.isEmpty) {
+    return value;
+  }
+  return normalized
+      .split(RegExp(r'\s+'))
+      .map((String part) {
+        if (part.isEmpty) {
+          return part;
+        }
+        return '${part[0].toUpperCase()}${part.substring(1)}';
+      })
+      .join(' ');
+}
+
+String _followUpId(ArmCaseDocument caseDocument) {
+  final String sessionId = caseDocument.sessionId.trim();
+  return sessionId.isEmpty ? caseDocument.caseId : sessionId;
+}
+
+int _evidenceCount(ArmCaseDocument caseDocument) {
+  int count = 0;
+  if ((caseDocument.screenshot?['path'] as String? ?? '').isNotEmpty) {
+    count += 1;
+  }
+  if (caseDocument.recoverySnapshot != null &&
+      caseDocument.recoverySnapshot!.isNotEmpty) {
+    count += 1;
+  }
+  if (caseDocument.breadcrumbs.isNotEmpty) {
+    count += 1;
+  }
+  if (caseDocument.stackTrace.trim().isNotEmpty) {
+    count += 1;
+  }
+  if (caseDocument.context.isNotEmpty || caseDocument.tags.isNotEmpty) {
+    count += 1;
+  }
+  return count;
+}
+
+String _environmentLabel(
+  ArmMonitoredProject project,
+  ArmCaseDocument caseDocument,
+) {
+  final String raw = (caseDocument.context['environment'] as String? ?? '')
+      .trim();
+  if (raw.isEmpty) {
+    return project.environmentLabel;
+  }
+  return _headline(raw);
+}
+
+String _customerImpact(CaseRecord caseRecord) {
+  return switch (caseRecord.severity) {
+    ExplorerSeverity.critical =>
+      'This incident should be treated as customer-visible operational risk until the failing path is reproduced and contained.',
+    ExplorerSeverity.high =>
+      'This incident is degrading a meaningful workflow and should stay in active triage until the recovery path is confirmed.',
+    ExplorerSeverity.medium =>
+      'This incident is currently lower urgency, but the captured evidence should still be reviewed before it turns into repeat churn.',
+  };
+}
+
+List<CaseNarrativeStep> _buildNarrative(ArmCaseDocument caseDocument) {
+  return <CaseNarrativeStep>[
+    CaseNarrativeStep(
+      label: 'Detection',
+      title: _traceSummary(caseDocument),
+      description:
+          'ARM captured the incident in ${caseDocument.feature.isEmpty ? 'the monitored flow' : _headline(caseDocument.feature)} at ${caseDocument.createdAt.toLocal()}.',
+    ),
+    CaseNarrativeStep(
+      label: 'Context',
+      title: caseDocument.operation.isEmpty
+          ? 'Operation context captured'
+          : '${_headline(caseDocument.operation)} context captured',
+      description:
+          'Session, route, and breadcrumb context were stored with the case so the operator can replay the failure path quickly.',
+    ),
+    CaseNarrativeStep(
+      label: 'Recovery',
+      title: caseDocument.handled
+          ? 'The monitored app handled the failure'
+          : 'The monitored app did not recover automatically',
+      description: caseDocument.recoverySnapshot == null
+          ? 'No recovery snapshot was attached to this case.'
+          : 'A recovery snapshot was attached and can be inspected from the snapshot panel.',
+    ),
+  ];
+}
+
+String _traceSummary(ArmCaseDocument caseDocument) {
+  final String errorType = caseDocument.errorType.trim();
+  if (errorType.isNotEmpty) {
+    return errorType;
+  }
+  final String message = caseDocument.message.trim();
+  if (message.isNotEmpty) {
+    return message;
+  }
+  return 'ARM incident trace';
+}
+
+List<CaseLogEntry> _buildConsoleLogs(ArmCaseDocument caseDocument) {
+  if (caseDocument.breadcrumbs.isEmpty) {
+    return <CaseLogEntry>[
+      CaseLogEntry(
+        timeLabel: caseDocument.createdAt.toLocal().toString(),
+        level: CaseLogLevel.info,
+        message: 'ARM recorded the case without breadcrumb telemetry.',
+      ),
+    ];
+  }
+
+  return caseDocument.breadcrumbs.map((Map<String, Object?> breadcrumb) {
+    final String level = (breadcrumb['level'] as String? ?? '').toLowerCase();
+    return CaseLogEntry(
+      timeLabel: (breadcrumb['timestamp'] as String? ?? '').replaceFirst(
+        'T',
+        ' ',
+      ),
+      level: switch (level) {
+        'warning' => CaseLogLevel.warning,
+        'error' => CaseLogLevel.error,
+        _ => CaseLogLevel.info,
+      },
+      message: (breadcrumb['message'] as String? ?? 'Breadcrumb captured')
+          .trim(),
+    );
+  }).toList();
+}
+
+List<CaseContextField> _buildContextFields(ArmCaseDocument caseDocument) {
+  final Map<String, Object?> combined = <String, Object?>{
+    ...caseDocument.context,
+    ...caseDocument.tags.map(
+      (String key, Object? value) => MapEntry('tag:$key', value),
+    ),
+  };
+  final List<String> keys = combined.keys.toList()..sort();
+  return keys.map((String key) {
+    final Object? value = combined[key];
+    final String rendered = switch (value) {
+      null => 'null',
+      String text => text,
+      num number => '$number',
+      bool boolean => '$boolean',
+      _ => const JsonEncoder.withIndent('  ').convert(value),
+    };
+    return CaseContextField(label: key, value: rendered);
+  }).toList();
+}
+
+List<String> _buildRecoveryHints(ArmCaseDocument caseDocument) {
+  return <String>[
+    if (caseDocument.handled)
+      'The monitored app reported that the failure path was handled. Confirm whether the customer-facing workflow actually recovered.'
+    else
+      'The monitored app did not mark this failure as handled. Reproduce the path and confirm whether the user can safely continue.',
+    if (caseDocument.recoverySnapshot != null)
+      'A recovery snapshot is attached. Compare it with the failing request context before attempting data repair.'
+    else
+      'No recovery snapshot is attached. Use the captured context and breadcrumbs to reconstruct the failing state.',
+    if ((caseDocument.screenshot?['path'] as String? ?? '').isNotEmpty)
+      'A screenshot asset path was captured. Verify the image still exists in the monitored project bucket if visual evidence is needed.'
+    else
+      'No screenshot metadata was captured for this case.',
+  ];
+}
+
+List<CaseEvidenceAsset> _buildEvidenceAssets(ArmCaseDocument caseDocument) {
+  final List<CaseEvidenceAsset> assets = <CaseEvidenceAsset>[];
+  final String screenshotPath =
+      (caseDocument.screenshot?['path'] as String? ?? '').trim();
+  if (screenshotPath.isNotEmpty) {
+    assets.add(
+      CaseEvidenceAsset(
+        id: 'screenshot-${caseDocument.caseId}',
+        label: 'Captured screenshot',
+        caption: screenshotPath,
+        type: CaseAssetType.screenshot,
+        status: CaseAssetStatus.available,
+        capturedLabel: caseDocument.createdAt.toLocal().toString(),
+        sourceLabel: 'Cloud Storage metadata',
+      ),
+    );
+  }
+  if (caseDocument.recoverySnapshot != null &&
+      caseDocument.recoverySnapshot!.isNotEmpty) {
+    assets.add(
+      CaseEvidenceAsset(
+        id: 'snapshot-${caseDocument.caseId}',
+        label: 'Recovery snapshot',
+        caption: 'Serialized recovery payload captured alongside the incident.',
+        type: CaseAssetType.snapshot,
+        status: CaseAssetStatus.available,
+        capturedLabel: caseDocument.createdAt.toLocal().toString(),
+        sourceLabel: 'Firestore recoverySnapshot',
+      ),
+    );
+  }
+  if (caseDocument.breadcrumbs.isNotEmpty) {
+    assets.add(
+      CaseEvidenceAsset(
+        id: 'breadcrumbs-${caseDocument.caseId}',
+        label: 'Breadcrumb trace',
+        caption:
+            '${caseDocument.breadcrumbs.length} breadcrumb entries retained.',
+        type: CaseAssetType.attachment,
+        status: CaseAssetStatus.available,
+        capturedLabel: caseDocument.createdAt.toLocal().toString(),
+        sourceLabel: 'ARM breadcrumb buffer',
+      ),
+    );
+  }
+  return assets;
+}
+
+List<String> _buildMissingEvidenceNotes(ArmCaseDocument caseDocument) {
+  final List<String> notes = <String>[];
+  if ((caseDocument.screenshot?['path'] as String? ?? '').trim().isEmpty) {
+    notes.add('No screenshot metadata was captured for this case.');
+  }
+  if (caseDocument.recoverySnapshot == null ||
+      caseDocument.recoverySnapshot!.isEmpty) {
+    notes.add('No recovery snapshot was attached to this case.');
+  }
+  if (caseDocument.breadcrumbs.isEmpty) {
+    notes.add('No breadcrumbs were stored for this incident.');
+  }
+  return notes;
 }
 
 List<T> _slicePage<T>(List<T> values, int page, int pageSize) {
@@ -510,14 +1142,18 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
       CaseLogEntry(
         timeLabel: '08:42:14',
         level: CaseLogLevel.info,
-        message: 'ARM evidence upload completed with screenshot and snapshot payload',
+        message:
+            'ARM evidence upload completed with screenshot and snapshot payload',
       ),
     ],
     contextFields: <CaseContextField>[
       CaseContextField(label: 'User', value: 'customer-1024'),
       CaseContextField(label: 'Checkout step', value: 'Shipping method'),
       CaseContextField(label: 'Browser', value: 'Chrome 137 on macOS'),
-      CaseContextField(label: 'Release', value: 'customer-portal@2026.06.01+14'),
+      CaseContextField(
+        label: 'Release',
+        value: 'customer-portal@2026.06.01+14',
+      ),
       CaseContextField(label: 'Region', value: 'asia-southeast1'),
     ],
     snapshotTitle: 'Recovered draft snapshot',
@@ -543,7 +1179,8 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
       CaseEvidenceAsset(
         id: 'asset-checkout-screenshot',
         label: 'Checkout screenshot',
-        caption: 'Customer was stuck on the shipping method step after the autosave toast disappeared.',
+        caption:
+            'Customer was stuck on the shipping method step after the autosave toast disappeared.',
         type: CaseAssetType.screenshot,
         status: CaseAssetStatus.available,
         capturedLabel: 'Captured 08:42',
@@ -552,7 +1189,8 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
       CaseEvidenceAsset(
         id: 'asset-network-har',
         label: 'Request evidence bundle',
-        caption: 'Sanitized request/response metadata for the timed-out draft mutation.',
+        caption:
+            'Sanitized request/response metadata for the timed-out draft mutation.',
         type: CaseAssetType.attachment,
         status: CaseAssetStatus.available,
         capturedLabel: 'Captured 08:42',
@@ -587,7 +1225,8 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
             'A manual replay is still possible, but only with the partial recovery fields preserved in ARM.',
       ),
     ],
-    traceSummary: 'Recovery snapshot write aborted while finalizing object metadata.',
+    traceSummary:
+        'Recovery snapshot write aborted while finalizing object metadata.',
     traceBody:
         'StateError: Snapshot metadata missing storage generation.\n'
         '#0      RecoverySnapshotWriter.finalize (package:core_platform/src/recovery/snapshot_writer.dart:133)\n'
@@ -630,7 +1269,8 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
       CaseEvidenceAsset(
         id: 'asset-partial-snapshot',
         label: 'Snapshot payload',
-        caption: 'The snapshot JSON is intact even though the screenshot upload expired.',
+        caption:
+            'The snapshot JSON is intact even though the screenshot upload expired.',
         type: CaseAssetType.snapshot,
         status: CaseAssetStatus.available,
         capturedLabel: 'Captured 07:52',
@@ -639,7 +1279,8 @@ const Map<String, _CaseDetailSeed> _caseDetails = <String, _CaseDetailSeed>{
       CaseEvidenceAsset(
         id: 'asset-expired-screenshot',
         label: 'Checkout screenshot',
-        caption: 'The storage object expired before the console could reopen it.',
+        caption:
+            'The storage object expired before the console could reopen it.',
         type: CaseAssetType.screenshot,
         status: CaseAssetStatus.expired,
         capturedLabel: 'Expired after 15 min',

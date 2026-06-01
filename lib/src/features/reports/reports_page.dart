@@ -12,7 +12,7 @@ class ReportsDashboardPage extends StatelessWidget {
   const ReportsDashboardPage({
     required this.projectController,
     required this.uri,
-    this.repository = const InMemoryReportsRepository(),
+    this.repository = const AdaptiveReportsRepository(),
     super.key,
   });
 
@@ -51,7 +51,8 @@ class ReportsDashboardPage extends StatelessWidget {
         height: 360,
         child: ConsoleStateView.loading(
           title: 'Loading reports',
-          message: 'Preparing scoped trends, distributions, and hotspot comparisons.',
+          message:
+              'Preparing scoped trends, distributions, and hotspot comparisons.',
         ),
       );
     }
@@ -68,8 +69,9 @@ class ReportsDashboardPage extends StatelessWidget {
       );
     }
 
-    final List<ConsoleProject> visibleProjects =
-        projectController.visibleProjects.toList();
+    final List<ConsoleProject> visibleProjects = projectController
+        .visibleProjects
+        .toList();
     if (visibleProjects.isEmpty) {
       return const SizedBox(
         height: 360,
@@ -115,15 +117,14 @@ class ReportsDashboardPage extends StatelessWidget {
           final bool projectMatches =
               effectiveQuery.projectId == null ||
               project.id == effectiveQuery.projectId;
-          final bool environmentMatches = switch (
-            effectiveQuery.environmentFilter
-          ) {
-            ReportEnvironmentFilter.all => true,
-            ReportEnvironmentFilter.production =>
-              project.environment == ProjectEnvironment.production,
-            ReportEnvironmentFilter.staging =>
-              project.environment == ProjectEnvironment.staging,
-          };
+          final bool environmentMatches =
+              switch (effectiveQuery.environmentFilter) {
+                ReportEnvironmentFilter.all => true,
+                ReportEnvironmentFilter.production =>
+                  project.environment == ProjectEnvironment.production,
+                ReportEnvironmentFilter.staging =>
+                  project.environment == ProjectEnvironment.staging,
+              };
           return projectMatches && environmentMatches;
         })
         .map(
@@ -131,6 +132,7 @@ class ReportsDashboardPage extends StatelessWidget {
             id: project.id,
             name: project.name,
             environmentLabel: project.environmentLabel,
+            firebaseConfig: project.firebaseConfig,
           ),
         )
         .toList();
@@ -140,10 +142,7 @@ class ReportsDashboardPage extends StatelessWidget {
         query: effectiveQuery,
         activeProjects: activeProjects,
       ),
-      builder: (
-        BuildContext context,
-        AsyncSnapshot<ReportsSnapshot> snapshot,
-      ) {
+      builder: (BuildContext context, AsyncSnapshot<ReportsSnapshot> snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox(
             height: 360,
@@ -242,7 +241,9 @@ class ReportsDashboardPage extends StatelessWidget {
           items: ReportEnvironmentFilter.values,
           itemLabel: (ReportEnvironmentFilter item) => item.label,
           onSelected: (ReportEnvironmentFilter value) {
-            context.go(rawQuery.copyWith(environmentFilter: value).toLocation());
+            context.go(
+              rawQuery.copyWith(environmentFilter: value).toLocation(),
+            );
           },
         ),
         ExplorerMenuChip<_ProjectOption>(
@@ -253,10 +254,12 @@ class ReportsDashboardPage extends StatelessWidget {
           enabled: !projectLocked,
           onSelected: (_ProjectOption option) {
             context.go(
-              rawQuery.copyWith(
-                projectId: option.id,
-                clearProject: option.id == null,
-              ).toLocation(),
+              rawQuery
+                  .copyWith(
+                    projectId: option.id,
+                    clearProject: option.id == null,
+                  )
+                  .toLocation(),
             );
           },
         ),
@@ -296,7 +299,8 @@ class _ReportsContent extends StatelessWidget {
               child: ConsoleMetricCard(
                 label: 'Case frequency',
                 value: '${snapshot.totalCaseVolume}',
-                supportingText: '${snapshot.repeatOffenders.length} repeat offenders',
+                supportingText:
+                    '${snapshot.repeatOffenders.length} repeat offenders',
                 icon: Icons.stacked_line_chart_rounded,
                 tone: ConsoleMetricTone.attention,
               ),
@@ -388,11 +392,7 @@ class _ReportsContent extends StatelessWidget {
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                hotspots,
-                const SizedBox(height: 16),
-                spikes,
-              ],
+              children: <Widget>[hotspots, const SizedBox(height: 16), spikes],
             );
           },
         ),
@@ -463,11 +463,7 @@ class _ReportsScopeBanner extends StatelessWidget {
           if (stacked) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                icon,
-                const SizedBox(height: 12),
-                copy,
-              ],
+              children: <Widget>[icon, const SizedBox(height: 12), copy],
             );
           }
 
@@ -521,12 +517,12 @@ class _SeverityDistributionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int maxValue = buckets.fold(
-      0,
-      (int current, ReportDistributionBucket bucket) {
-        return bucket.value > current ? bucket.value : current;
-      },
-    );
+    final int maxValue = buckets.fold(0, (
+      int current,
+      ReportDistributionBucket bucket,
+    ) {
+      return bucket.value > current ? bucket.value : current;
+    });
 
     return ConsoleSurface(
       title: 'Severity distribution',
@@ -540,7 +536,9 @@ class _SeverityDistributionCard extends StatelessWidget {
             )
           : Column(
               children: buckets.map((ReportDistributionBucket bucket) {
-                final double fraction = maxValue == 0 ? 0 : bucket.value / maxValue;
+                final double fraction = maxValue == 0
+                    ? 0
+                    : bucket.value / maxValue;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(
@@ -549,9 +547,8 @@ class _SeverityDistributionCard extends StatelessWidget {
                         width: 88,
                         child: Text(
                           bucket.label,
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -607,27 +604,23 @@ class _RepeatOffendersCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: Theme.of(context).colorScheme.outlineVariant,
                       ),
                     ),
                     child: LayoutBuilder(
-                      builder: (
-                        BuildContext context,
-                        BoxConstraints constraints,
-                      ) {
+                      builder: (BuildContext context, BoxConstraints constraints) {
                         final Widget copy = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
                               record.fingerprint,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -713,9 +706,8 @@ class _HotspotsCard extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         hotspot.projectLabel,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -783,27 +775,23 @@ class _SpikesCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: Theme.of(context).colorScheme.outlineVariant,
                       ),
                     ),
                     child: LayoutBuilder(
-                      builder: (
-                        BuildContext context,
-                        BoxConstraints constraints,
-                      ) {
+                      builder: (BuildContext context, BoxConstraints constraints) {
                         final Widget copy = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
                               record.title,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -907,10 +895,7 @@ class _MiniBarChart extends StatelessWidget {
 }
 
 class _ProjectOption {
-  const _ProjectOption({
-    required this.id,
-    required this.label,
-  });
+  const _ProjectOption({required this.id, required this.label});
 
   final String? id;
   final String label;

@@ -21,3 +21,6 @@
 - Feature 1.7 — Reports & Cross-Project Insights
   - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 01/06/26.
   - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 43 tests).
+- Backend Enablement — Data Replacement
+  - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 01/06/26.
+  - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 45 tests).

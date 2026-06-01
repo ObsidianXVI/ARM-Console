@@ -1,3 +1,5 @@
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
+
 enum OverviewDateRange {
   last24Hours('Last 24 hours', 1),
   last7Days('Last 7 days', 3),
@@ -46,11 +48,13 @@ class OverviewProjectReference {
     required this.id,
     required this.name,
     required this.environmentLabel,
+    this.firebaseConfig,
   });
 
   final String id;
   final String name;
   final String environmentLabel;
+  final ProjectFirebaseConfig? firebaseConfig;
 }
 
 class OverviewQuery {

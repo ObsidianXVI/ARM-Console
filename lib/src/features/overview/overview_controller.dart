@@ -32,8 +32,7 @@ class OverviewController extends ChangeNotifier {
   OverviewSnapshot? get snapshot => _snapshot;
   String? get errorMessage => _errorMessage;
 
-  bool get isProjectScopeLocked =>
-      _projectController.canSelectAll == false;
+  bool get isProjectScopeLocked => _projectController.canSelectAll == false;
 
   void start() {
     if (_started) {
@@ -76,9 +75,10 @@ class OverviewController extends ChangeNotifier {
   List<OverviewProjectReference> get activeProjects {
     final List<ConsoleProject> source = switch (_query.scope.isAllProjects) {
       true => _projectController.visibleProjects.toList(),
-      false => _projectController.selectedProject == null
-          ? const <ConsoleProject>[]
-          : <ConsoleProject>[_projectController.selectedProject!],
+      false =>
+        _projectController.selectedProject == null
+            ? const <ConsoleProject>[]
+            : <ConsoleProject>[_projectController.selectedProject!],
     };
     return source
         .map(
@@ -86,6 +86,7 @@ class OverviewController extends ChangeNotifier {
             id: project.id,
             name: project.name,
             environmentLabel: project.environmentLabel,
+            firebaseConfig: project.firebaseConfig,
           ),
         )
         .toList();

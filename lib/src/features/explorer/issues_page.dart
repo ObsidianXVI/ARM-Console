@@ -11,7 +11,7 @@ class IssuesExplorerPage extends StatelessWidget {
   const IssuesExplorerPage({
     required this.projectController,
     required this.uri,
-    this.repository = const InMemoryExplorerRepository(),
+    this.repository = const AdaptiveExplorerRepository(),
     super.key,
   });
 
@@ -68,8 +68,9 @@ class IssuesExplorerPage extends StatelessWidget {
       );
     }
 
-    final List<ConsoleProject> visibleProjects =
-        projectController.visibleProjects.toList();
+    final List<ConsoleProject> visibleProjects = projectController
+        .visibleProjects
+        .toList();
     if (visibleProjects.isEmpty) {
       return const SizedBox(
         height: 360,
@@ -81,13 +82,12 @@ class IssuesExplorerPage extends StatelessWidget {
       );
     }
 
-    final Set<String> visibleProjectIds = visibleProjects
-        .map((ConsoleProject project) => project.id)
-        .toSet();
     final String? forcedProjectId = _forcedProjectId(visibleProjects);
     final bool hasInvalidProject =
         rawQuery.projectId != null &&
-        !visibleProjectIds.contains(rawQuery.projectId);
+        !visibleProjects.any(
+          (ConsoleProject project) => project.id == rawQuery.projectId,
+        );
     final bool conflictsWithLockedScope =
         forcedProjectId != null &&
         rawQuery.projectId != null &&
@@ -114,12 +114,9 @@ class IssuesExplorerPage extends StatelessWidget {
     return FutureBuilder<IssuesResult>(
       future: repository.loadIssues(
         query: effectiveQuery,
-        visibleProjectIds: visibleProjectIds,
+        visibleProjects: visibleProjects,
       ),
-      builder: (
-        BuildContext context,
-        AsyncSnapshot<IssuesResult> snapshot,
-      ) {
+      builder: (BuildContext context, AsyncSnapshot<IssuesResult> snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox(
             height: 360,
@@ -191,9 +188,9 @@ class IssuesExplorerPage extends StatelessWidget {
                 result: result,
                 onSelectIssue: (IssueRecord issue) {
                   context.go(
-                    rawQuery.copyWith(
-                      selectedIssueId: issue.issueId,
-                    ).toLocation(),
+                    rawQuery
+                        .copyWith(selectedIssueId: issue.issueId)
+                        .toLocation(),
                   );
                 },
                 onViewCases: (IssueRecord issue) {
@@ -208,16 +205,16 @@ class IssuesExplorerPage extends StatelessWidget {
                 },
                 onPreviousPage: result.currentPage > 1
                     ? () => context.go(
-                        rawQuery.copyWith(
-                          page: result.currentPage - 1,
-                        ).toLocation(),
+                        rawQuery
+                            .copyWith(page: result.currentPage - 1)
+                            .toLocation(),
                       )
                     : null,
                 onNextPage: result.currentPage < result.totalPages
                     ? () => context.go(
-                        rawQuery.copyWith(
-                          page: result.currentPage + 1,
-                        ).toLocation(),
+                        rawQuery
+                            .copyWith(page: result.currentPage + 1)
+                            .toLocation(),
                       )
                     : null,
               ),
@@ -252,7 +249,8 @@ class IssuesExplorerPage extends StatelessWidget {
               rawQuery.copyWith(search: value.trim(), page: 1).toLocation(),
             );
           },
-          onClear: () => context.go(rawQuery.copyWith(search: '', page: 1).toLocation()),
+          onClear: () =>
+              context.go(rawQuery.copyWith(search: '', page: 1).toLocation()),
         ),
         ExplorerMenuChip<ExplorerSeverityFilter>(
           label: 'Severity',
@@ -304,21 +302,23 @@ class IssuesExplorerPage extends StatelessWidget {
         else
           ExplorerMenuChip<_ProjectOption>(
             label: 'Project',
-            value:
-                projectOptions
-                    .firstWhere(
-                      (_ProjectOption option) =>
-                          option.id == rawQuery.projectId,
-                      orElse: () => projectOptions.first,
-                    )
-                    .label,
+            value: projectOptions
+                .firstWhere(
+                  (_ProjectOption option) => option.id == rawQuery.projectId,
+                  orElse: () => projectOptions.first,
+                )
+                .label,
             items: projectOptions,
             itemLabel: (_ProjectOption item) => item.label,
             onSelected: (_ProjectOption option) {
               context.go(
                 option.id == null
-                    ? rawQuery.copyWith(clearProject: true, page: 1).toLocation()
-                    : rawQuery.copyWith(projectId: option.id, page: 1).toLocation(),
+                    ? rawQuery
+                          .copyWith(clearProject: true, page: 1)
+                          .toLocation()
+                    : rawQuery
+                          .copyWith(projectId: option.id, page: 1)
+                          .toLocation(),
               );
             },
           ),
@@ -327,7 +327,8 @@ class IssuesExplorerPage extends StatelessWidget {
   }
 
   String? _forcedProjectId(List<ConsoleProject> visibleProjects) {
-    if (!projectController.canSelectAll || !projectController.isAllProjectsSelected) {
+    if (!projectController.canSelectAll ||
+        !projectController.isAllProjectsSelected) {
       return projectController.selectedProjectId ?? visibleProjects.first.id;
     }
     return null;
@@ -376,19 +377,18 @@ class _IssuesTableCard extends StatelessWidget {
                 DataColumn(label: Text('Investigate')),
               ],
               rows: result.records.map((IssueRecord issue) {
-                final bool isSelected =
-                    issue.issueId == query.selectedIssueId;
+                final bool isSelected = issue.issueId == query.selectedIssueId;
                 return DataRow(
-                  color: WidgetStateProperty.resolveWith<Color?>(
-                    (Set<WidgetState> states) {
-                      if (!isSelected) {
-                        return null;
-                      }
-                      return Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer.withValues(alpha: 0.35);
-                    },
-                  ),
+                  color: WidgetStateProperty.resolveWith<Color?>((
+                    Set<WidgetState> states,
+                  ) {
+                    if (!isSelected) {
+                      return null;
+                    }
+                    return Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withValues(alpha: 0.35);
+                  }),
                   cells: <DataCell>[
                     DataCell(
                       SizedBox(
@@ -416,7 +416,9 @@ class _IssuesTableCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    DataCell(SizedBox(width: 180, child: Text(issue.projectLabel))),
+                    DataCell(
+                      SizedBox(width: 180, child: Text(issue.projectLabel)),
+                    ),
                     DataCell(Text(issue.severity.label)),
                     DataCell(Text(issue.firstSeenLabel)),
                     DataCell(Text(issue.lastSeenLabel)),
@@ -424,7 +426,9 @@ class _IssuesTableCard extends StatelessWidget {
                     DataCell(
                       SizedBox(
                         width: 120,
-                        child: Text('${issue.status.label} · ${issue.urgencyLabel}'),
+                        child: Text(
+                          '${issue.status.label} · ${issue.urgencyLabel}',
+                        ),
                       ),
                     ),
                     DataCell(

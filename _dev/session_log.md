@@ -117,3 +117,21 @@
 - A lib/src/features/reports/data/reports_repository.dart
 - A lib/src/features/reports/domain/reports_models.dart
 - A lib/src/features/reports/reports_page.dart
+01/06/26 11:10 [FEAT] (pending) `dev-pro-large` Completed the backend data-replacement pass: added a shared monitored-project telemetry gateway for secondary Firebase app reads, switched overview/explorer/case-detail/report surfaces to adaptive live-or-seeded repositories, mapped the real ARM Firestore schema into the console’s existing routed models with derived lifecycle and evidence metadata, and validated the pass with new adaptive explorer tests, clean MCP analysis, the full Flutter suite, and a local web-server/browser boot sanity check.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/app/app_bootstrap.dart
+- A lib/src/features/arm_data/data/arm_telemetry_gateway.dart
+- M lib/src/features/cases/case_detail_page.dart
+- M lib/src/features/explorer/cases_page.dart
+- M lib/src/features/explorer/data/explorer_repository.dart
+- M lib/src/features/explorer/issues_page.dart
+- M lib/src/features/overview/data/overview_repository.dart
+- M lib/src/features/overview/domain/overview_models.dart
+- M lib/src/features/overview/overview_controller.dart
+- M lib/src/features/overview/overview_page.dart
+- M lib/src/features/reports/data/reports_repository.dart
+- M lib/src/features/reports/domain/reports_models.dart
+- M lib/src/features/reports/reports_page.dart

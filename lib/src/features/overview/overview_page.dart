@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 class OverviewDashboardPage extends StatefulWidget {
   const OverviewDashboardPage({
     required this.projectController,
-    this.repository = const InMemoryOverviewRepository(),
+    this.repository = const AdaptiveOverviewRepository(),
     super.key,
   });
 
@@ -349,9 +349,7 @@ class _ScopeBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
-            isCrossProject
-                ? Icons.hub_outlined
-                : Icons.folder_shared_outlined,
+            isCrossProject ? Icons.hub_outlined : Icons.folder_shared_outlined,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -402,10 +400,8 @@ class _OverviewFilterMenu<T> extends StatelessWidget {
       itemBuilder: (BuildContext context) {
         return items
             .map(
-              (T item) => PopupMenuItem<T>(
-                value: item,
-                child: Text(itemLabel(item)),
-              ),
+              (T item) =>
+                  PopupMenuItem<T>(value: item, child: Text(itemLabel(item))),
             )
             .toList();
       },
@@ -467,10 +463,7 @@ class _ScopePill extends StatelessWidget {
 }
 
 class _QueueTile extends StatelessWidget {
-  const _QueueTile({
-    required this.item,
-    required this.onTap,
-  });
+  const _QueueTile({required this.item, required this.onTap});
 
   final OverviewQueueItem item;
   final VoidCallback onTap;
@@ -519,10 +512,7 @@ class _QueueTile extends StatelessWidget {
 }
 
 class _PostureTile extends StatelessWidget {
-  const _PostureTile({
-    required this.card,
-    required this.onTap,
-  });
+  const _PostureTile({required this.card, required this.onTap});
 
   final OverviewPostureCard card;
   final VoidCallback onTap;
@@ -571,9 +561,9 @@ class _PostureTile extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       card.title,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(card.description),
@@ -589,10 +579,7 @@ class _PostureTile extends StatelessWidget {
 }
 
 class _TrendCard extends StatelessWidget {
-  const _TrendCard({
-    required this.series,
-    required this.onTap,
-  });
+  const _TrendCard({required this.series, required this.onTap});
 
   final OverviewTrendSeries series;
   final VoidCallback onTap;
@@ -622,8 +609,9 @@ class _TrendCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         minHeight: 16,
                         value: point.value / maxValue,
-                        backgroundColor:
-                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                       ),
                     ),
                   ),
@@ -648,10 +636,7 @@ class _TrendCard extends StatelessWidget {
 }
 
 class _SeverityMixChart extends StatelessWidget {
-  const _SeverityMixChart({
-    required this.mix,
-    required this.onTap,
-  });
+  const _SeverityMixChart({required this.mix, required this.onTap});
 
   final OverviewSeverityMix mix;
   final VoidCallback onTap;
@@ -719,8 +704,9 @@ class _MixRow extends StatelessWidget {
               minHeight: 16,
               value: value / total,
               valueColor: AlwaysStoppedAnimation<Color>(color),
-              backgroundColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
             ),
           ),
         ),
@@ -768,10 +754,7 @@ class _OverloadedBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          OutlinedButton(
-            onPressed: onTap,
-            child: const Text('Open issues'),
-          ),
+          OutlinedButton(onPressed: onTap, child: const Text('Open issues')),
         ],
       ),
     );

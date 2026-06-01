@@ -84,72 +84,73 @@ class AppBootstrapper {
     );
   }
 
-  ProjectController _localProjectController(AuthController authController) {
+  Future<ProjectController> _localProjectController(
+    AuthController authController,
+  ) async {
     return ProjectController(
       authController: authController,
       projectRepository: InMemoryProjectRepository(
-        initialProjects: const <ConsoleProject>[
-          ConsoleProject(
-            id: 'core-platform',
-            name: 'Core platform',
-            environment: ProjectEnvironment.production,
-            description: 'Primary customer operations workspace.',
-            firebaseConfig: ProjectFirebaseConfig(
-              apiKey: 'preview-api-key',
-              appId: 'preview-app-id',
-              messagingSenderId: 'preview-sender-id',
-              projectId: 'core-platform-prod',
-              storageBucket: 'core-platform-prod.appspot.com',
-            ),
-            adminEmails: <String>['ops@example.com', 'lead@example.com'],
-            isReadOnlyConsole: true,
-            connectionState: ProjectConnectionState(
-              status: ProjectConnectionStatus.warning,
-              summary:
-                  'Local preview data is seeded for UI iteration and does not represent a remote validation result.',
-              checkedAt: null,
-            ),
-          ),
-          ConsoleProject(
-            id: 'customer-portal',
-            name: 'Customer portal',
-            environment: ProjectEnvironment.production,
-            description: 'Self-service frontdoor and support journey.',
-            firebaseConfig: ProjectFirebaseConfig(
-              apiKey: 'preview-api-key',
-              appId: 'preview-app-id',
-              messagingSenderId: 'preview-sender-id',
-              projectId: 'customer-portal-prod',
-            ),
-            adminEmails: <String>[
-              'portal-admin@example.com',
-              'support@example.com',
-            ],
-            isReadOnlyConsole: true,
-            connectionState: ProjectConnectionState(
-              status: ProjectConnectionStatus.healthy,
-              summary: 'Preview entry marked healthy for shell and table states.',
-              checkedAt: null,
-            ),
-          ),
-          ConsoleProject(
-            id: 'qa-sandbox',
-            name: 'QA sandbox',
-            environment: ProjectEnvironment.sandbox,
-            description: 'Validation and staging workspace for releases.',
-            firebaseConfig: ProjectFirebaseConfig(
-              apiKey: 'preview-api-key',
-              appId: 'preview-app-id',
-              messagingSenderId: 'preview-sender-id',
-              projectId: 'qa-sandbox',
-            ),
-            adminEmails: <String>[],
-            isReadOnlyConsole: true,
-            connectionState: ProjectConnectionState.unknown(),
-          ),
-        ],
+        initialProjects: _fallbackLocalProjects,
       ),
       connectionValidator: const InMemoryProjectConnectionValidator(),
     );
   }
 }
+
+const List<ConsoleProject> _fallbackLocalProjects = <ConsoleProject>[
+  ConsoleProject(
+    id: 'core-platform',
+    name: 'Core platform',
+    environment: ProjectEnvironment.production,
+    description: 'Primary customer operations workspace.',
+    firebaseConfig: ProjectFirebaseConfig(
+      apiKey: 'preview-api-key',
+      appId: 'preview-app-id',
+      messagingSenderId: 'preview-sender-id',
+      projectId: 'core-platform-prod',
+      storageBucket: 'core-platform-prod.appspot.com',
+    ),
+    adminEmails: <String>['ops@example.com', 'lead@example.com'],
+    isReadOnlyConsole: true,
+    connectionState: ProjectConnectionState(
+      status: ProjectConnectionStatus.warning,
+      summary:
+          'Local preview data is seeded for UI iteration and does not represent a remote validation result.',
+      checkedAt: null,
+    ),
+  ),
+  ConsoleProject(
+    id: 'customer-portal',
+    name: 'Customer portal',
+    environment: ProjectEnvironment.production,
+    description: 'Self-service frontdoor and support journey.',
+    firebaseConfig: ProjectFirebaseConfig(
+      apiKey: 'preview-api-key',
+      appId: 'preview-app-id',
+      messagingSenderId: 'preview-sender-id',
+      projectId: 'customer-portal-prod',
+    ),
+    adminEmails: <String>['portal-admin@example.com', 'support@example.com'],
+    isReadOnlyConsole: true,
+    connectionState: ProjectConnectionState(
+      status: ProjectConnectionStatus.healthy,
+      summary: 'Preview entry marked healthy for shell and table states.',
+      checkedAt: null,
+    ),
+  ),
+  ConsoleProject(
+    id: 'qa-sandbox',
+    name: 'QA sandbox',
+    environment: ProjectEnvironment.sandbox,
+    description: 'Validation and staging workspace for releases.',
+    firebaseConfig: ProjectFirebaseConfig(
+      apiKey: 'preview-api-key',
+      appId: 'preview-app-id',
+      messagingSenderId: 'preview-sender-id',
+      projectId: 'qa-sandbox',
+    ),
+    adminEmails: <String>[],
+    isReadOnlyConsole: true,
+    connectionState: ProjectConnectionState.unknown(),
+  ),
+];
