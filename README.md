@@ -103,3 +103,16 @@ Feature 1.3 stores console-owned configuration in Firestore so monitored project
 - Developer superuser access is granted by a Firebase Auth custom claim. The current client implementation treats any of `arm_console_superuser`, `armConsoleSuperuser`, or `superuser` as the developer flag when truthy.
 - Project-admin scope is read from the console Firestore collection `console_access`.
 - The current document shape is keyed by normalized email and expects a `projectIds` or `projects` array of project ids.
+- Project-admin Firestore reads should stay scoped to those `projectIds`; the repository now queries only the assigned document ids so strict document-level rules can remain enabled.
+
+## Firestore Rules And Bootstrap
+
+- The repo now includes `firestore.rules` and `firebase.json` points the Firebase CLI at that ruleset.
+- Rules currently support one bootstrap owner email, `obsidian.infinitum@gmail.com`, in addition to the existing custom-claim developer path. That bootstrap owner must still have a verified Google account.
+- Use the helper below to seed `console_projects` and the matching `console_access/{email}` doc from the local `projects.json` file without copying secrets into tracked files:
+
+```bash
+node tool/bootstrap_console_firestore.mjs
+```
+
+- The helper reads `.env` for the console Firebase client config, uses the active `gcloud` account email as the bootstrap email by default, serves a one-time local page, and writes the seeded registry docs after a Google popup sign-in.

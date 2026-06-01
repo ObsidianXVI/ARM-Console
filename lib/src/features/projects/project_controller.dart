@@ -53,6 +53,7 @@ class ProjectController extends ChangeNotifier {
   Set<String> _telemetryReadableProjectIds = <String>{};
   Map<String, String> _telemetryBlockedProjectMessages = <String, String>{};
   int _telemetryProbeRevision = 0;
+  String? _projectSubscriptionSignature;
 
   AuthSession get _session => _authController.session;
   static final ArmTelemetryGateway _defaultTelemetryGateway =
@@ -132,14 +133,7 @@ class ProjectController extends ChangeNotifier {
     _started = true;
 
     _authController.addListener(_handleAuthChanged);
-    _projectSubscription = _projectRepository.watchProjects().listen(
-      _handleProjectsUpdated,
-      onError: (Object error, StackTrace stackTrace) {
-        _loadState = ProjectLoadState.error;
-        _errorMessage = 'Project directory could not be loaded: $error';
-        notifyListeners();
-      },
-    );
+    _resubscribeToProjects();
     _handleAuthChanged();
   }
 
@@ -283,6 +277,7 @@ class ProjectController extends ChangeNotifier {
   }
 
   void _handleAuthChanged() {
+    _resubscribeToProjects();
     if (_session.stage == AuthStage.bootstrapping) {
       _loadState = ProjectLoadState.loading;
       notifyListeners();
@@ -290,6 +285,38 @@ class ProjectController extends ChangeNotifier {
     }
 
     _syncVisibleProjects();
+  }
+
+  void _resubscribeToProjects() {
+    final _ProjectSubscriptionScope scope = _subscriptionScopeForSession();
+    if (scope.signature == _projectSubscriptionSignature) {
+      return;
+    }
+    _projectSubscriptionSignature = scope.signature;
+    unawaited(_projectSubscription?.cancel());
+    _projectSubscription = null;
+
+    if (!scope.shouldSubscribe) {
+      _allProjects = const <ConsoleProject>[];
+      _loadState = _session.stage == AuthStage.bootstrapping
+          ? ProjectLoadState.loading
+          : ProjectLoadState.ready;
+      _errorMessage = null;
+      return;
+    }
+
+    _loadState = ProjectLoadState.loading;
+    _errorMessage = null;
+    _projectSubscription = _projectRepository
+        .watchProjects(projectIds: scope.projectIds)
+        .listen(
+          _handleProjectsUpdated,
+          onError: (Object error, StackTrace stackTrace) {
+            _loadState = ProjectLoadState.error;
+            _errorMessage = 'Project directory could not be loaded: $error';
+            notifyListeners();
+          },
+        );
   }
 
   void _syncVisibleProjects() {
@@ -446,5 +473,47 @@ class ProjectController extends ChangeNotifier {
       }
     }
     return null;
+  }
+}
+
+class _ProjectSubscriptionScope {
+  const _ProjectSubscriptionScope({
+    required this.signature,
+    required this.shouldSubscribe,
+    this.projectIds,
+  });
+
+  final String signature;
+  final bool shouldSubscribe;
+  final Set<String>? projectIds;
+}
+
+extension on ProjectController {
+  _ProjectSubscriptionScope _subscriptionScopeForSession() {
+    if (_session.stage == AuthStage.bootstrapping) {
+      return const _ProjectSubscriptionScope(
+        signature: 'bootstrapping',
+        shouldSubscribe: false,
+      );
+    }
+    if (!_session.isAuthenticated) {
+      return const _ProjectSubscriptionScope(
+        signature: 'signed-out',
+        shouldSubscribe: false,
+      );
+    }
+    if (_session.role == AuthRole.developer) {
+      return const _ProjectSubscriptionScope(
+        signature: 'developer:all',
+        shouldSubscribe: true,
+      );
+    }
+
+    final List<String> projectIds = _session.allowedProjectIds.toList()..sort();
+    return _ProjectSubscriptionScope(
+      signature: 'scoped:${projectIds.join(",")}',
+      shouldSubscribe: projectIds.isNotEmpty,
+      projectIds: projectIds.toSet(),
+    );
   }
 }

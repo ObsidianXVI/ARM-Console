@@ -4,9 +4,9 @@ import 'dart:collection';
 import 'package:arm_console/src/features/projects/domain/project_models.dart';
 
 abstract interface class ProjectRepository {
-  Stream<List<ConsoleProject>> watchProjects();
+  Stream<List<ConsoleProject>> watchProjects({Set<String>? projectIds});
 
-  Future<List<ConsoleProject>> listProjects();
+  Future<List<ConsoleProject>> listProjects({Set<String>? projectIds});
 
   Future<void> upsertProject(
     ConsoleProject project, {
@@ -25,14 +25,22 @@ class InMemoryProjectRepository implements ProjectRepository {
       StreamController<List<ConsoleProject>>.broadcast();
 
   @override
-  Future<List<ConsoleProject>> listProjects() async {
-    return UnmodifiableListView<ConsoleProject>(_sortedProjects());
+  Future<List<ConsoleProject>> listProjects({Set<String>? projectIds}) async {
+    return UnmodifiableListView<ConsoleProject>(
+      _sortedProjects(projectIds: projectIds),
+    );
   }
 
   @override
-  Stream<List<ConsoleProject>> watchProjects() async* {
-    yield UnmodifiableListView<ConsoleProject>(_sortedProjects());
-    yield* _controller.stream;
+  Stream<List<ConsoleProject>> watchProjects({Set<String>? projectIds}) async* {
+    yield UnmodifiableListView<ConsoleProject>(
+      _sortedProjects(projectIds: projectIds),
+    );
+    yield* _controller.stream.map(
+      (List<ConsoleProject> _) => UnmodifiableListView<ConsoleProject>(
+        _sortedProjects(projectIds: projectIds),
+      ),
+    );
   }
 
   @override
@@ -76,12 +84,16 @@ class InMemoryProjectRepository implements ProjectRepository {
     _controller.add(UnmodifiableListView<ConsoleProject>(_sortedProjects()));
   }
 
-  List<ConsoleProject> _sortedProjects() {
-    return List<ConsoleProject>.from(_projects)
-      ..sort(
-        (ConsoleProject left, ConsoleProject right) => left.name
-            .toLowerCase()
-            .compareTo(right.name.toLowerCase()),
-      );
+  List<ConsoleProject> _sortedProjects({Set<String>? projectIds}) {
+    final Iterable<ConsoleProject> scopedProjects = switch (projectIds) {
+      null => _projects,
+      _ => _projects.where(
+        (ConsoleProject project) => projectIds.contains(project.id),
+      ),
+    };
+    return List<ConsoleProject>.from(scopedProjects)..sort(
+      (ConsoleProject left, ConsoleProject right) =>
+          left.name.toLowerCase().compareTo(right.name.toLowerCase()),
+    );
   }
 }

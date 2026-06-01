@@ -212,7 +212,103 @@ void main() {
         );
       },
     );
+
+    test(
+      'project-admin subscriptions request only assigned project ids',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'admin-2',
+              email: 'ops@example.com',
+              claims: <String, Object?>{},
+            ),
+            allowInteractiveSignIn: false,
+          ),
+          accessRepository: const InMemoryAccessRepository(
+            projectScopesByEmail: <String, Set<String>>{
+              'ops@example.com': <String>{'core-platform'},
+            },
+          ),
+        );
+        final _TrackingProjectRepository repository =
+            _TrackingProjectRepository(_seedProjects);
+        final ProjectController projectController = ProjectController(
+          authController: authController,
+          projectRepository: repository,
+          connectionValidator: const InMemoryProjectConnectionValidator(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
+
+        await authController.start();
+        projectController.start();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(repository.lastWatchedProjectIds, <String>{'core-platform'});
+      },
+    );
   });
+
+  group('InMemoryProjectRepository', () {
+    test('scopes list and watch calls by provided project ids', () async {
+      final InMemoryProjectRepository repository = InMemoryProjectRepository(
+        initialProjects: _seedProjects,
+      );
+      addTearDown(repository.dispose);
+
+      final List<ConsoleProject> listed = await repository.listProjects(
+        projectIds: const <String>{'customer-portal'},
+      );
+      final List<ConsoleProject> watched = await repository
+          .watchProjects(projectIds: const <String>{'core-platform'})
+          .first;
+
+      expect(
+        listed.map((ConsoleProject project) => project.id).toList(),
+        <String>['customer-portal'],
+      );
+      expect(
+        watched.map((ConsoleProject project) => project.id).toList(),
+        <String>['core-platform'],
+      );
+    });
+  });
+}
+
+class _TrackingProjectRepository implements ProjectRepository {
+  _TrackingProjectRepository(this.projects);
+
+  final List<ConsoleProject> projects;
+  Set<String>? lastWatchedProjectIds;
+
+  @override
+  Future<List<ConsoleProject>> listProjects({Set<String>? projectIds}) async {
+    return _filter(projectIds);
+  }
+
+  @override
+  Stream<List<ConsoleProject>> watchProjects({Set<String>? projectIds}) async* {
+    lastWatchedProjectIds = projectIds == null
+        ? null
+        : Set<String>.from(projectIds);
+    yield _filter(projectIds);
+  }
+
+  @override
+  Future<void> upsertProject(
+    ConsoleProject project, {
+    required String actorEmail,
+  }) async {}
+
+  List<ConsoleProject> _filter(Set<String>? projectIds) {
+    if (projectIds == null) {
+      return List<ConsoleProject>.from(projects);
+    }
+    return projects
+        .where((ConsoleProject project) => projectIds.contains(project.id))
+        .toList();
+  }
 }
 
 const List<ConsoleProject> _seedProjects = <ConsoleProject>[

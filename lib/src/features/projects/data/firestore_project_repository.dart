@@ -23,29 +23,93 @@ class FirestoreProjectRepository implements ProjectRepository {
       _firestore.collection(accessCollectionName);
 
   @override
-  Future<List<ConsoleProject>> listProjects() async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await _projectCollection.get();
-    return _sortedProjects(
-      snapshot.docs
-          .map((QueryDocumentSnapshot<Map<String, dynamic>> document) {
-            return _projectFromDocument(document.id, document.data());
-          })
-          .toList(),
-    );
+  Future<List<ConsoleProject>> listProjects({Set<String>? projectIds}) async {
+    final List<String>? scopedIds = _normalizedProjectIds(projectIds);
+    if (scopedIds != null && scopedIds.isEmpty) {
+      return const <ConsoleProject>[];
+    }
+
+    if (scopedIds == null) {
+      final QuerySnapshot<Map<String, dynamic>> snapshot =
+          await _projectCollection.get();
+      return _sortedProjects(_projectsFromSnapshot(snapshot));
+    }
+
+    final List<ConsoleProject> projects = <ConsoleProject>[];
+    for (final List<String> chunk in _chunkProjectIds(scopedIds)) {
+      final QuerySnapshot<Map<String, dynamic>> snapshot =
+          await _projectQueryForIds(chunk).get();
+      projects.addAll(_projectsFromSnapshot(snapshot));
+    }
+    return _sortedProjects(projects);
   }
 
   @override
-  Stream<List<ConsoleProject>> watchProjects() {
-    return _projectCollection.snapshots().map(
-      (QuerySnapshot<Map<String, dynamic>> snapshot) => _sortedProjects(
-        snapshot.docs
-            .map((QueryDocumentSnapshot<Map<String, dynamic>> document) {
-              return _projectFromDocument(document.id, document.data());
-            })
-            .toList(),
-      ),
+  Stream<List<ConsoleProject>> watchProjects({Set<String>? projectIds}) {
+    final List<String>? scopedIds = _normalizedProjectIds(projectIds);
+    if (scopedIds != null && scopedIds.isEmpty) {
+      return Stream<List<ConsoleProject>>.value(const <ConsoleProject>[]);
+    }
+
+    if (scopedIds == null) {
+      return _projectCollection.snapshots().map(
+        (QuerySnapshot<Map<String, dynamic>> snapshot) =>
+            _sortedProjects(_projectsFromSnapshot(snapshot)),
+      );
+    }
+
+    final List<List<String>> chunks = _chunkProjectIds(scopedIds);
+    if (chunks.length == 1) {
+      return _projectQueryForIds(chunks.single).snapshots().map(
+        (QuerySnapshot<Map<String, dynamic>> snapshot) =>
+            _sortedProjects(_projectsFromSnapshot(snapshot)),
+      );
+    }
+
+    late StreamController<List<ConsoleProject>> controller;
+    final Map<int, List<ConsoleProject>> latestProjectsByChunk =
+        <int, List<ConsoleProject>>{};
+    final List<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+    subscriptions = <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+
+    void emitCombined() {
+      if (latestProjectsByChunk.length != chunks.length) {
+        return;
+      }
+      final List<ConsoleProject> combinedProjects = latestProjectsByChunk.values
+          .expand((List<ConsoleProject> projects) => projects)
+          .toList();
+      controller.add(_sortedProjects(combinedProjects));
+    }
+
+    Future<void> startSubscriptions() async {
+      for (int index = 0; index < chunks.length; index += 1) {
+        final List<String> chunk = chunks[index];
+        final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>
+        subscription = _projectQueryForIds(chunk).snapshots().listen((
+          QuerySnapshot<Map<String, dynamic>> snapshot,
+        ) {
+          latestProjectsByChunk[index] = _projectsFromSnapshot(snapshot);
+          emitCombined();
+        }, onError: controller.addError);
+        subscriptions.add(subscription);
+      }
+    }
+
+    controller = StreamController<List<ConsoleProject>>(
+      onListen: () {
+        unawaited(startSubscriptions());
+      },
+      onCancel: () async {
+        for (final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>
+            subscription
+            in subscriptions) {
+          await subscription.cancel();
+        }
+      },
     );
+
+    return controller.stream;
   }
 
   @override
@@ -81,7 +145,9 @@ class FirestoreProjectRepository implements ProjectRepository {
       ...?existingProject?.adminEmails,
       ...normalizedProject.adminEmails,
     };
-    final Map<String, Set<String>> nextAccessMap = _buildAccessMap(nextProjects);
+    final Map<String, Set<String>> nextAccessMap = _buildAccessMap(
+      nextProjects,
+    );
 
     final WriteBatch batch = _firestore.batch();
     batch.set(projectDocument, _projectToMap(normalizedProject));
@@ -145,7 +211,8 @@ class FirestoreProjectRepository implements ProjectRepository {
         (data['firebase'] as Map<Object?, Object?>?)?.cast<String, dynamic>() ??
         const <String, dynamic>{};
     final Map<String, dynamic> connection =
-        (data['connection'] as Map<Object?, Object?>?)?.cast<String, dynamic>() ??
+        (data['connection'] as Map<Object?, Object?>?)
+            ?.cast<String, dynamic>() ??
         const <String, dynamic>{};
 
     return ConsoleProject(
@@ -203,12 +270,10 @@ class FirestoreProjectRepository implements ProjectRepository {
   }
 
   List<ConsoleProject> _sortedProjects(List<ConsoleProject> projects) {
-    return projects
-      ..sort(
-        (ConsoleProject left, ConsoleProject right) => left.name
-            .toLowerCase()
-            .compareTo(right.name.toLowerCase()),
-      );
+    return projects..sort(
+      (ConsoleProject left, ConsoleProject right) =>
+          left.name.toLowerCase().compareTo(right.name.toLowerCase()),
+    );
   }
 
   Map<String, Set<String>> _buildAccessMap(List<ConsoleProject> projects) {
@@ -219,5 +284,44 @@ class FirestoreProjectRepository implements ProjectRepository {
       }
     }
     return accessMap;
+  }
+
+  Query<Map<String, dynamic>> _projectQueryForIds(List<String> projectIds) {
+    return _projectCollection.where(FieldPath.documentId, whereIn: projectIds);
+  }
+
+  List<String>? _normalizedProjectIds(Set<String>? projectIds) {
+    if (projectIds == null) {
+      return null;
+    }
+    return projectIds
+        .map((String id) => id.trim())
+        .where((String id) {
+          return id.isNotEmpty;
+        })
+        .toSet()
+        .toList()
+      ..sort();
+  }
+
+  List<List<String>> _chunkProjectIds(List<String> projectIds) {
+    final List<List<String>> chunks = <List<String>>[];
+    for (int start = 0; start < projectIds.length; start += 10) {
+      final int end = (start + 10) > projectIds.length
+          ? projectIds.length
+          : start + 10;
+      chunks.add(projectIds.sublist(start, end));
+    }
+    return chunks;
+  }
+
+  List<ConsoleProject> _projectsFromSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    return snapshot.docs.map((
+      QueryDocumentSnapshot<Map<String, dynamic>> document,
+    ) {
+      return _projectFromDocument(document.id, document.data());
+    }).toList();
   }
 }

@@ -174,3 +174,16 @@
 - M lib/src/features/overview/overview_controller.dart
 - M lib/src/features/projects/project_controller.dart
 - M lib/src/features/reports/data/reports_repository.dart
+01/06/26 13:00 [FEAT] (pending) `dev-pro-large` Finished the live console Firestore bootstrap pass: scoped project-directory reads to the assigned access-map ids so strict document-level rules are viable, added and deployed a hardened Firestore ruleset plus bootstrap tooling, seeded the live `console_projects` and `console_access` documents for the console Firebase project, and revalidated the repo with a clean analyzer run and the full Flutter suite. The only remaining release check is a manual Google sign-in through the live app now that the backend registry is in place.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M firebase.json
+- A firestore.rules
+- M lib/src/features/projects/data/firestore_project_repository.dart
+- M lib/src/features/projects/data/project_repository.dart
+- M lib/src/features/projects/project_controller.dart
+- M test/project_controller_test.dart
+- A tool/bootstrap_console_firestore.mjs

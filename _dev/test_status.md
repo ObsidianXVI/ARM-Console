@@ -33,3 +33,7 @@
 - Backend Enablement — Post-Sign-In Firestore Recovery
   - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).
   - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 48 tests).
+- Backend Enablement — Firestore Rules And Registry Bootstrap
+  - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).
+  - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 50 tests).
+  - Firebase deploy: pass on 01/06/26 (`firebase deploy --only firestore:rules --project arm-console`).
