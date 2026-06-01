@@ -3,6 +3,8 @@ import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/auth_pages.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/console_pages.dart';
+import 'package:arm_console/src/features/projects/project_controller.dart';
+import 'package:arm_console/src/features/projects/projects_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -68,6 +70,7 @@ enum ConsoleDestination {
 final class AppRouter {
   AppRouter({
     required AuthController authController,
+    required ProjectController projectController,
     String initialLocation = '/overview',
   }) : router = GoRouter(
          initialLocation: initialLocation,
@@ -106,6 +109,7 @@ final class AppRouter {
                        state.uri.path,
                      ),
                      authSession: authController.session,
+                     projectController: projectController,
                      onSignOut: () {
                        authController.signOut();
                      },
@@ -115,27 +119,33 @@ final class AppRouter {
              routes: <RouteBase>[
                GoRoute(
                  path: ConsoleDestination.overview.path,
-                 builder: (_, _) => const OverviewPage(),
+                 builder: (_, _) =>
+                     OverviewPage(projectController: projectController),
                ),
                GoRoute(
                  path: ConsoleDestination.projects.path,
-                 builder: (_, _) => const ProjectsPage(),
+                 builder: (_, _) => ProjectsPage(
+                   controller: projectController,
+                   authSession: authController.session,
+                 ),
                ),
                GoRoute(
                  path: ConsoleDestination.issues.path,
-                 builder: (_, _) => const IssuesPage(),
+                 builder: (_, _) => IssuesPage(projectController: projectController),
                ),
                GoRoute(
                  path: ConsoleDestination.cases.path,
-                 builder: (_, _) => const CasesPage(),
+                 builder: (_, _) => CasesPage(projectController: projectController),
                ),
                GoRoute(
                  path: ConsoleDestination.reports.path,
-                 builder: (_, _) => const ReportsPage(),
+                 builder: (_, _) =>
+                     ReportsPage(projectController: projectController),
                ),
                GoRoute(
                  path: ConsoleDestination.settings.path,
-                 builder: (_, _) => const SettingsPage(),
+                 builder: (_, _) =>
+                     SettingsPage(projectController: projectController),
                ),
              ],
            ),

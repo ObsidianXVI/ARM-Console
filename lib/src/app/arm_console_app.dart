@@ -1,6 +1,7 @@
 import 'package:arm_console/src/app/app_bootstrap.dart';
 import 'package:arm_console/src/app/app_router.dart';
 import 'package:arm_console/src/features/auth/auth_controller.dart';
+import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:arm_console/src/ui/console_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -9,11 +10,13 @@ class ArmConsoleApp extends StatefulWidget {
     super.key,
     this.bootstrapper = const AppBootstrapper(),
     this.authController,
+    this.projectController,
     this.initialLocation = '/overview',
   });
 
   final AppBootstrapper bootstrapper;
   final AuthController? authController;
+  final ProjectController? projectController;
   final String initialLocation;
 
   @override
@@ -21,40 +24,58 @@ class ArmConsoleApp extends StatefulWidget {
 }
 
 class _ArmConsoleAppState extends State<ArmConsoleApp> {
-  late final Future<AuthController> _authControllerFuture =
-      widget.authController != null
-      ? Future<AuthController>.value(widget.authController)
-      : widget.bootstrapper.createAuthController();
+  late final Future<_AppControllers> _controllersFuture = _createControllers();
 
   AppRouter? _router;
   AuthController? _authController;
+  ProjectController? _projectController;
 
-  AuthController _attachController(AuthController controller) {
-    if (!identical(_authController, controller)) {
+  Future<_AppControllers> _createControllers() async {
+    final AuthController authController =
+        widget.authController ?? await widget.bootstrapper.createAuthController();
+    final ProjectController projectController =
+        widget.projectController ??
+        await widget.bootstrapper.createProjectController(authController);
+    return _AppControllers(
+      authController: authController,
+      projectController: projectController,
+    );
+  }
+
+  _AppControllers _attachControllers(_AppControllers controllers) {
+    if (!identical(_authController, controllers.authController) ||
+        !identical(_projectController, controllers.projectController)) {
       _router?.dispose();
-      _authController = controller;
+      _authController = controllers.authController;
+      _projectController = controllers.projectController;
       _router = AppRouter(
-        authController: controller,
+        authController: controllers.authController,
+        projectController: controllers.projectController,
         initialLocation: widget.initialLocation,
       );
-      controller.start();
+      controllers.authController.start();
+      controllers.projectController.start();
     }
 
-    return controller;
+    return controllers;
   }
 
   @override
   void dispose() {
     _router?.dispose();
+    _projectController?.dispose();
     _authController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<AuthController>(
-      future: _authControllerFuture,
-      builder: (BuildContext context, AsyncSnapshot<AuthController> snapshot) {
+    return FutureBuilder<_AppControllers>(
+      future: _controllersFuture,
+      builder: (
+        BuildContext context,
+        AsyncSnapshot<_AppControllers> snapshot,
+      ) {
         if (!snapshot.hasData) {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -65,7 +86,7 @@ class _ArmConsoleAppState extends State<ArmConsoleApp> {
           );
         }
 
-        _attachController(snapshot.data!);
+        _attachControllers(snapshot.data!);
 
         return MaterialApp.router(
           title: 'ARM Console',
@@ -76,4 +97,14 @@ class _ArmConsoleAppState extends State<ArmConsoleApp> {
       },
     );
   }
+}
+
+class _AppControllers {
+  const _AppControllers({
+    required this.authController,
+    required this.projectController,
+  });
+
+  final AuthController authController;
+  final ProjectController projectController;
 }

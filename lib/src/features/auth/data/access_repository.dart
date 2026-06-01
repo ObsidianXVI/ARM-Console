@@ -22,5 +22,3 @@ class InMemoryAccessRepository implements AccessRepository {
     );
   }
 }
-
-String normalizeEmail(String email) => email.trim().toLowerCase();

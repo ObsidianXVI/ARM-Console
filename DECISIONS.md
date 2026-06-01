@@ -21,3 +21,9 @@
 8. The current developer superuser claim check accepts the truthy custom claim keys `arm_console_superuser`, `armConsoleSuperuser`, or `superuser`.
 
 9. The current console-side admin access lookup uses the Firestore collection `console_access`, keyed by normalized email, with project ids read from `projectIds` or `projects`.
+
+10. The console-owned project registry is stored in the Firestore collection `console_projects`, keyed by a slug-style project id and containing the monitored Firebase client config, admin allowlist, audit metadata, read-only posture flag, and latest connection-validation summary.
+
+11. Saving a project updates its `console_projects` document and also merges canonical `projectIds` arrays into the affected `console_access` documents for normalized admin emails so the registry and access index stay aligned.
+
+12. Local UI preview can be enabled explicitly with the build-time flag `ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION=true`, which boots a developer-scoped in-memory session plus seeded project data when console Firebase credentials are absent.

@@ -84,3 +84,5 @@ class AuthSession {
     );
   }
 }
+
+String normalizeEmail(String email) => email.trim().toLowerCase();

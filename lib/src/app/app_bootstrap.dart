@@ -4,13 +4,23 @@ import 'package:arm_console/src/features/auth/data/access_repository.dart';
 import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
 import 'package:arm_console/src/features/auth/data/firebase_auth_gateway.dart';
 import 'package:arm_console/src/features/auth/data/firestore_access_repository.dart';
+import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:arm_console/src/features/projects/data/firestore_project_repository.dart';
+import 'package:arm_console/src/features/projects/data/project_repository.dart';
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
+import 'package:arm_console/src/features/projects/project_connection_validator.dart';
+import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 class AppBootstrapper {
-  const AppBootstrapper({this.firebaseOptions});
+  const AppBootstrapper({
+    this.firebaseOptions,
+    this.enableLocalDevSession = false,
+  });
 
   final FirebaseOptions? firebaseOptions;
+  final bool enableLocalDevSession;
 
   Future<AuthController> createAuthController() async {
     final FirebaseOptions? options =
@@ -44,10 +54,102 @@ class AppBootstrapper {
     }
   }
 
+  Future<ProjectController> createProjectController(
+    AuthController authController,
+  ) async {
+    if (Firebase.apps.isEmpty) {
+      return _localProjectController(authController);
+    }
+
+    return ProjectController(
+      authController: authController,
+      projectRepository: FirestoreProjectRepository(),
+      connectionValidator: const FirebaseProjectConnectionValidator(),
+    );
+  }
+
   AuthController _localController() {
     return AuthController(
-      authGateway: InMemoryAuthGateway(allowInteractiveSignIn: false),
+      authGateway: InMemoryAuthGateway(
+        initialIdentity: enableLocalDevSession
+            ? AuthIdentity(
+                uid: 'local-dev-preview',
+                email: 'dev@local.test',
+                claims: <String, Object?>{'arm_console_superuser': true},
+              )
+            : null,
+        allowInteractiveSignIn: enableLocalDevSession,
+      ),
       accessRepository: const InMemoryAccessRepository(),
+    );
+  }
+
+  ProjectController _localProjectController(AuthController authController) {
+    return ProjectController(
+      authController: authController,
+      projectRepository: InMemoryProjectRepository(
+        initialProjects: const <ConsoleProject>[
+          ConsoleProject(
+            id: 'core-platform',
+            name: 'Core platform',
+            environment: ProjectEnvironment.production,
+            description: 'Primary customer operations workspace.',
+            firebaseConfig: ProjectFirebaseConfig(
+              apiKey: 'preview-api-key',
+              appId: 'preview-app-id',
+              messagingSenderId: 'preview-sender-id',
+              projectId: 'core-platform-prod',
+              storageBucket: 'core-platform-prod.appspot.com',
+            ),
+            adminEmails: <String>['ops@example.com', 'lead@example.com'],
+            isReadOnlyConsole: true,
+            connectionState: ProjectConnectionState(
+              status: ProjectConnectionStatus.warning,
+              summary:
+                  'Local preview data is seeded for UI iteration and does not represent a remote validation result.',
+              checkedAt: null,
+            ),
+          ),
+          ConsoleProject(
+            id: 'customer-portal',
+            name: 'Customer portal',
+            environment: ProjectEnvironment.production,
+            description: 'Self-service frontdoor and support journey.',
+            firebaseConfig: ProjectFirebaseConfig(
+              apiKey: 'preview-api-key',
+              appId: 'preview-app-id',
+              messagingSenderId: 'preview-sender-id',
+              projectId: 'customer-portal-prod',
+            ),
+            adminEmails: <String>[
+              'portal-admin@example.com',
+              'support@example.com',
+            ],
+            isReadOnlyConsole: true,
+            connectionState: ProjectConnectionState(
+              status: ProjectConnectionStatus.healthy,
+              summary: 'Preview entry marked healthy for shell and table states.',
+              checkedAt: null,
+            ),
+          ),
+          ConsoleProject(
+            id: 'qa-sandbox',
+            name: 'QA sandbox',
+            environment: ProjectEnvironment.sandbox,
+            description: 'Validation and staging workspace for releases.',
+            firebaseConfig: ProjectFirebaseConfig(
+              apiKey: 'preview-api-key',
+              appId: 'preview-app-id',
+              messagingSenderId: 'preview-sender-id',
+              projectId: 'qa-sandbox',
+            ),
+            adminEmails: <String>[],
+            isReadOnlyConsole: true,
+            connectionState: ProjectConnectionState.unknown(),
+          ),
+        ],
+      ),
+      connectionValidator: const InMemoryProjectConnectionValidator(),
     );
   }
 }

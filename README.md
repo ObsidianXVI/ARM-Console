@@ -54,6 +54,39 @@ Optional values:
 
 If these values are absent, the app stays in a local fallback mode and shows an explicit sign-in unavailable message instead of crashing.
 
+### Optional local UI preview
+
+When you want to iterate on the shell and page UI without wiring live Firebase first, run the app with:
+
+- `--dart-define=ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION=true`
+
+That enables a developer-scoped in-memory session and seeds a few local projects so the routed shell, switcher, and project directory can be previewed immediately.
+
+## Project Registry Setup
+
+Feature 1.3 stores console-owned configuration in Firestore so monitored projects can be listed, selected, and validated without touching their evidence data.
+
+### Current registry contract
+
+- Project records live in `console_projects/{projectId}`.
+- Each record stores:
+  - `name`
+  - `environment`
+  - `firebase` client config fields used for monitored-project bootstrap
+  - `adminEmails`
+  - `createdAt`, `updatedAt`, `createdBy`, `updatedBy`
+  - `isReadOnlyConsole`
+  - `connection` validation summary fields
+- Project ids are slug-style, lowercase, and hyphenated.
+- Saving a project also updates the affected `console_access/{normalizedEmail}` documents so admin scopes stay in sync with the registry.
+
+### Current validation behavior
+
+- Validation is read-only.
+- The console checks required Firebase client fields first.
+- When live Firebase access is available, the console initializes a secondary app and performs a Firestore read probe plus a Storage probe when a bucket is configured.
+- Validation never writes to monitored-project telemetry, cases, screenshots, snapshots, or other ARM evidence data.
+
 ### Current access model
 
 - Google Sign-In is the initial provider for console access.

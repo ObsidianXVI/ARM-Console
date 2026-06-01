@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:arm_console/src/app/app_router.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:arm_console/src/features/projects/project_controller.dart';
+import 'package:arm_console/src/features/projects/project_switcher.dart';
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ class ConsoleShell extends StatelessWidget {
     required this.currentDestination,
     required this.child,
     required this.authSession,
+    required this.projectController,
     required this.onSignOut,
     super.key,
   });
@@ -18,6 +21,7 @@ class ConsoleShell extends StatelessWidget {
   final ConsoleDestination currentDestination;
   final Widget child;
   final AuthSession authSession;
+  final ProjectController projectController;
   final VoidCallback onSignOut;
 
   static const double _compactBreakpoint = 840;
@@ -46,6 +50,7 @@ class ConsoleShell extends StatelessWidget {
                       },
                       useRail: false,
                       authSession: authSession,
+                      projectController: projectController,
                     ),
                   ),
                 )
@@ -68,14 +73,13 @@ class ConsoleShell extends StatelessWidget {
             title: _ShellHeader(
               destination: currentDestination,
               authSession: authSession,
+              projectController: projectController,
             ),
             actions: <Widget>[
               _ShellSearchField(compact: isCompact),
               const SizedBox(width: 12),
               if (!isCompact)
-                _ProjectScopeSummary(
-                  scopeLabel: _projectScopeLabel(authSession),
-                ),
+                ProjectSwitcher(controller: projectController),
               IconButton(
                 tooltip: 'Notifications placeholder',
                 onPressed: () {},
@@ -110,6 +114,7 @@ class ConsoleShell extends StatelessWidget {
                           useRail: true,
                           extended: useExtendedRail,
                           authSession: authSession,
+                          projectController: projectController,
                         ),
                       ),
                       Expanded(
@@ -128,50 +133,49 @@ class ConsoleShell extends StatelessWidget {
     );
   }
 
-  String _projectScopeLabel(AuthSession session) {
-    if (session.role == AuthRole.developer) {
-      return 'All projects';
-    }
-
-    if (session.allowedProjectIds.isEmpty) {
-      return 'No assigned projects';
-    }
-
-    if (session.allowedProjectIds.length == 1) {
-      return session.allowedProjectIds.first;
-    }
-
-    return '${session.allowedProjectIds.length} assigned projects';
-  }
 }
 
 class _ShellHeader extends StatelessWidget {
-  const _ShellHeader({required this.destination, required this.authSession});
+  const _ShellHeader({
+    required this.destination,
+    required this.authSession,
+    required this.projectController,
+  });
 
   final ConsoleDestination destination;
   final AuthSession authSession;
+  final ProjectController projectController;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Text(
-          'ARM Console',
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        Text(
-          authSession.role == AuthRole.developer
-              ? '${destination.label} · Developer scope'
-              : destination.label,
-          style: textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
+    return ListenableBuilder(
+      listenable: projectController,
+      builder: (BuildContext context, Widget? child) {
+        final String scopeLabel = authSession.role == AuthRole.developer
+            ? projectController.selectionLabel
+            : projectController.selectionLabel == 'Loading projects'
+            ? destination.label
+            : projectController.selectionLabel;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(
+              'ARM Console',
+              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '${destination.label} · $scopeLabel',
+              style: textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -242,55 +246,6 @@ class _ShellSearchField extends StatelessWidget {
   }
 }
 
-class _ProjectScopeSummary extends StatelessWidget {
-  const _ProjectScopeSummary({required this.scopeLabel});
-
-  final String scopeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      constraints: const BoxConstraints(minWidth: 220, maxWidth: 260),
-      height: 46,
-      margin: const EdgeInsets.symmetric(vertical: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(Icons.approval_outlined, color: colorScheme.primary, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Project scope',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-                Text(
-                  scopeLabel,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.unfold_more_rounded, size: 18),
-        ],
-      ),
-    );
-  }
-}
-
 class _SessionMenu extends StatelessWidget {
   const _SessionMenu({required this.email, required this.onSignOut});
 
@@ -333,6 +288,7 @@ class _ShellNavigation extends StatelessWidget {
     required this.onSelect,
     required this.useRail,
     required this.authSession,
+    required this.projectController,
     this.extended = false,
   });
 
@@ -341,6 +297,7 @@ class _ShellNavigation extends StatelessWidget {
   final bool useRail;
   final bool extended;
   final AuthSession authSession;
+  final ProjectController projectController;
 
   @override
   Widget build(BuildContext context) {
@@ -412,15 +369,7 @@ class _ShellNavigation extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _ProjectScopeSummary(
-            scopeLabel: authSession.role == AuthRole.developer
-                ? 'All projects'
-                : authSession.allowedProjectIds.isEmpty
-                ? 'No assigned projects'
-                : authSession.allowedProjectIds.length == 1
-                ? authSession.allowedProjectIds.first
-                : '${authSession.allowedProjectIds.length} assigned projects',
-          ),
+          ProjectSwitcher(controller: projectController, compact: true),
         ],
       ),
     );

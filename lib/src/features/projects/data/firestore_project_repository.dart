@@ -1,0 +1,223 @@
+import 'dart:async';
+
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'project_repository.dart';
+
+class FirestoreProjectRepository implements ProjectRepository {
+  FirestoreProjectRepository({
+    FirebaseFirestore? firestore,
+    this.projectCollectionName = 'console_projects',
+    this.accessCollectionName = 'console_access',
+  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+  final String projectCollectionName;
+  final String accessCollectionName;
+
+  CollectionReference<Map<String, dynamic>> get _projectCollection =>
+      _firestore.collection(projectCollectionName);
+
+  CollectionReference<Map<String, dynamic>> get _accessCollection =>
+      _firestore.collection(accessCollectionName);
+
+  @override
+  Future<List<ConsoleProject>> listProjects() async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot =
+        await _projectCollection.get();
+    return _sortedProjects(
+      snapshot.docs
+          .map((QueryDocumentSnapshot<Map<String, dynamic>> document) {
+            return _projectFromDocument(document.id, document.data());
+          })
+          .toList(),
+    );
+  }
+
+  @override
+  Stream<List<ConsoleProject>> watchProjects() {
+    return _projectCollection.snapshots().map(
+      (QuerySnapshot<Map<String, dynamic>> snapshot) => _sortedProjects(
+        snapshot.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> document) {
+              return _projectFromDocument(document.id, document.data());
+            })
+            .toList(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> upsertProject(
+    ConsoleProject project, {
+    required String actorEmail,
+  }) async {
+    final DocumentReference<Map<String, dynamic>> projectDocument =
+        _projectCollection.doc(project.id);
+    final DocumentSnapshot<Map<String, dynamic>> existingSnapshot =
+        await projectDocument.get();
+    final ConsoleProject? existingProject = existingSnapshot.data() == null
+        ? null
+        : _projectFromDocument(project.id, existingSnapshot.data()!);
+
+    final DateTime now = DateTime.now();
+    final ConsoleProject normalizedProject = project.copyWith(
+      createdAt: existingProject?.createdAt ?? now,
+      createdBy: existingProject?.createdBy ?? actorEmail,
+      updatedAt: now,
+      updatedBy: actorEmail,
+      adminEmails: normalizedAdminEmails(project.adminEmails),
+    );
+
+    final List<ConsoleProject> currentProjects = await listProjects();
+    final List<ConsoleProject> nextProjects = <ConsoleProject>[
+      for (final ConsoleProject item in currentProjects)
+        if (item.id != normalizedProject.id) item,
+      normalizedProject,
+    ];
+
+    final Set<String> impactedEmails = <String>{
+      ...?existingProject?.adminEmails,
+      ...normalizedProject.adminEmails,
+    };
+    final Map<String, Set<String>> nextAccessMap = _buildAccessMap(nextProjects);
+
+    final WriteBatch batch = _firestore.batch();
+    batch.set(projectDocument, _projectToMap(normalizedProject));
+
+    for (final String email in impactedEmails) {
+      batch.set(_accessCollection.doc(email), <String, Object?>{
+        'email': email,
+        'projectIds': (nextAccessMap[email] ?? const <String>{}).toList()
+          ..sort(),
+        'updatedAt': Timestamp.fromDate(now),
+        'updatedBy': actorEmail,
+      }, SetOptions(merge: true));
+    }
+
+    await batch.commit();
+  }
+
+  Map<String, dynamic> _projectToMap(ConsoleProject project) {
+    return <String, dynamic>{
+      'name': project.name,
+      'environment': project.environment.name,
+      'description': project.description,
+      'firebase': <String, Object?>{
+        'apiKey': project.firebaseConfig.apiKey,
+        'appId': project.firebaseConfig.appId,
+        'messagingSenderId': project.firebaseConfig.messagingSenderId,
+        'projectId': project.firebaseConfig.projectId,
+        'authDomain': project.firebaseConfig.authDomain,
+        'databaseUrl': project.firebaseConfig.databaseUrl,
+        'storageBucket': project.firebaseConfig.storageBucket,
+        'measurementId': project.firebaseConfig.measurementId,
+        'androidClientId': project.firebaseConfig.androidClientId,
+        'iosClientId': project.firebaseConfig.iosClientId,
+        'iosBundleId': project.firebaseConfig.iosBundleId,
+      },
+      'adminEmails': project.adminEmails,
+      'isReadOnlyConsole': project.isReadOnlyConsole,
+      'connection': <String, Object?>{
+        'status': project.connectionState.status.name,
+        'summary': project.connectionState.summary,
+        'checkedAt': project.connectionState.checkedAt == null
+            ? null
+            : Timestamp.fromDate(project.connectionState.checkedAt!),
+      },
+      'createdAt': project.createdAt == null
+          ? null
+          : Timestamp.fromDate(project.createdAt!),
+      'updatedAt': project.updatedAt == null
+          ? null
+          : Timestamp.fromDate(project.updatedAt!),
+      'createdBy': project.createdBy,
+      'updatedBy': project.updatedBy,
+    };
+  }
+
+  ConsoleProject _projectFromDocument(
+    String documentId,
+    Map<String, dynamic> data,
+  ) {
+    final Map<String, dynamic> firebase =
+        (data['firebase'] as Map<Object?, Object?>?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    final Map<String, dynamic> connection =
+        (data['connection'] as Map<Object?, Object?>?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+
+    return ConsoleProject(
+      id: documentId,
+      name: (data['name'] as String? ?? documentId).trim(),
+      environment: ProjectEnvironment.fromStorage(
+        data['environment'] as String? ?? ProjectEnvironment.production.name,
+      ),
+      description: data['description'] as String?,
+      firebaseConfig: ProjectFirebaseConfig(
+        apiKey: firebase['apiKey'] as String? ?? '',
+        appId: firebase['appId'] as String? ?? '',
+        messagingSenderId: firebase['messagingSenderId'] as String? ?? '',
+        projectId: firebase['projectId'] as String? ?? '',
+        authDomain: firebase['authDomain'] as String?,
+        databaseUrl: firebase['databaseUrl'] as String?,
+        storageBucket: firebase['storageBucket'] as String?,
+        measurementId: firebase['measurementId'] as String?,
+        androidClientId: firebase['androidClientId'] as String?,
+        iosClientId: firebase['iosClientId'] as String?,
+        iosBundleId: firebase['iosBundleId'] as String?,
+      ),
+      adminEmails: normalizedAdminEmails(
+        (data['adminEmails'] as List<Object?>? ?? const <Object?>[])
+            .whereType<String>()
+            .toList(),
+      ),
+      isReadOnlyConsole: data['isReadOnlyConsole'] as bool? ?? true,
+      connectionState: ProjectConnectionState(
+        status: _readConnectionStatus(connection['status'] as String?),
+        summary:
+            connection['summary'] as String? ??
+            ProjectConnectionStatus.unknown.label,
+        checkedAt: _readTimestamp(connection['checkedAt']),
+      ),
+      createdAt: _readTimestamp(data['createdAt']),
+      updatedAt: _readTimestamp(data['updatedAt']),
+      createdBy: data['createdBy'] as String?,
+      updatedBy: data['updatedBy'] as String?,
+    );
+  }
+
+  ProjectConnectionStatus _readConnectionStatus(String? rawStatus) {
+    return ProjectConnectionStatus.values.firstWhere(
+      (ProjectConnectionStatus status) => status.name == rawStatus,
+      orElse: () => ProjectConnectionStatus.unknown,
+    );
+  }
+
+  DateTime? _readTimestamp(Object? value) {
+    return switch (value) {
+      Timestamp timestamp => timestamp.toDate(),
+      _ => null,
+    };
+  }
+
+  List<ConsoleProject> _sortedProjects(List<ConsoleProject> projects) {
+    return projects
+      ..sort(
+        (ConsoleProject left, ConsoleProject right) => left.name
+            .toLowerCase()
+            .compareTo(right.name.toLowerCase()),
+      );
+  }
+
+  Map<String, Set<String>> _buildAccessMap(List<ConsoleProject> projects) {
+    final Map<String, Set<String>> accessMap = <String, Set<String>>{};
+    for (final ConsoleProject project in projects) {
+      for (final String email in project.adminEmails) {
+        accessMap.putIfAbsent(email, () => <String>{}).add(project.id);
+      }
+    }
+    return accessMap;
+  }
+}

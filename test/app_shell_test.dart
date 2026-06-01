@@ -3,6 +3,10 @@ import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/data/access_repository.dart';
 import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:arm_console/src/features/projects/data/project_repository.dart';
+import 'package:arm_console/src/features/projects/domain/project_models.dart';
+import 'package:arm_console/src/features/projects/project_connection_validator.dart';
+import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,8 +46,16 @@ void main() {
         ),
         accessRepository: const InMemoryAccessRepository(),
       );
+      final ProjectController projectController = _buildProjectController(
+        controller,
+      );
 
-      await tester.pumpWidget(ArmConsoleApp(authController: controller));
+      await tester.pumpWidget(
+        ArmConsoleApp(
+          authController: controller,
+          projectController: projectController,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('ARM Console'), findsOneWidget);
@@ -72,11 +84,19 @@ void main() {
           },
         ),
       );
+      final ProjectController projectController = _buildProjectController(
+        controller,
+      );
 
-      await tester.pumpWidget(ArmConsoleApp(authController: controller));
+      await tester.pumpWidget(
+        ArmConsoleApp(
+          authController: controller,
+          projectController: projectController,
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('2 assigned projects'), findsOneWidget);
+      expect(find.text('Core platform · Production'), findsWidgets);
       expect(find.text('Projects'), findsAtLeastNWidgets(1));
     });
 
@@ -127,8 +147,16 @@ void main() {
         authGateway: gateway,
         accessRepository: const InMemoryAccessRepository(),
       );
+      final ProjectController projectController = _buildProjectController(
+        controller,
+      );
 
-      await tester.pumpWidget(ArmConsoleApp(authController: controller));
+      await tester.pumpWidget(
+        ArmConsoleApp(
+          authController: controller,
+          projectController: projectController,
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Continue with Google'));
@@ -136,6 +164,43 @@ void main() {
 
       expect(find.text('ARM Console'), findsOneWidget);
       expect(find.text('All projects'), findsAtLeastNWidgets(1));
+    });
+
+    testWidgets('developer can change shell project scope from the switcher', (
+      WidgetTester tester,
+    ) async {
+      await _setSurfaceSize(tester, const Size(1440, 1100));
+
+      final AuthController controller = AuthController(
+        authGateway: InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'developer-2',
+            email: 'dev@example.com',
+            claims: <String, Object?>{'arm_console_superuser': true},
+          ),
+          allowInteractiveSignIn: false,
+        ),
+        accessRepository: const InMemoryAccessRepository(),
+      );
+      final ProjectController projectController = _buildProjectController(
+        controller,
+      );
+
+      await tester.pumpWidget(
+        ArmConsoleApp(
+          authController: controller,
+          projectController: projectController,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Project scope').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Customer portal'), findsWidgets);
+      await tester.tap(find.text('Customer portal').first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Customer portal · Production'), findsWidgets);
     });
   });
 
@@ -186,6 +251,45 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
   });
+}
+
+ProjectController _buildProjectController(AuthController authController) {
+  return ProjectController(
+    authController: authController,
+    projectRepository: InMemoryProjectRepository(
+      initialProjects: const <ConsoleProject>[
+        ConsoleProject(
+          id: 'core-platform',
+          name: 'Core platform',
+          environment: ProjectEnvironment.production,
+          firebaseConfig: ProjectFirebaseConfig(
+            apiKey: 'api-key',
+            appId: 'app-id',
+            messagingSenderId: 'sender-id',
+            projectId: 'core-platform-prod',
+          ),
+          adminEmails: <String>['ops@example.com', 'lead@example.com'],
+          isReadOnlyConsole: true,
+          connectionState: ProjectConnectionState.unknown(),
+        ),
+        ConsoleProject(
+          id: 'customer-portal',
+          name: 'Customer portal',
+          environment: ProjectEnvironment.production,
+          firebaseConfig: ProjectFirebaseConfig(
+            apiKey: 'api-key',
+            appId: 'app-id',
+            messagingSenderId: 'sender-id',
+            projectId: 'customer-portal-prod',
+          ),
+          adminEmails: <String>['ops@example.com'],
+          isReadOnlyConsole: true,
+          connectionState: ProjectConnectionState.unknown(),
+        ),
+      ],
+    ),
+    connectionValidator: const InMemoryProjectConnectionValidator(),
+  );
 }
 
 Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {

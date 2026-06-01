@@ -6,7 +6,12 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  final AppBootstrapper bootstrapper = AppBootstrapper();
+  const bool enableLocalDevSession = bool.fromEnvironment(
+    'ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION',
+  );
+  final AppBootstrapper bootstrapper = AppBootstrapper(
+    enableLocalDevSession: enableLocalDevSession,
+  );
   final authController = await bootstrapper.createAuthController();
   runApp(ArmConsoleApp(authController: authController));
 }
