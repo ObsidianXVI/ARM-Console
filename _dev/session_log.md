@@ -92,7 +92,7 @@
 - A lib/src/features/explorer/issues_page.dart
 - A test/explorer_models_test.dart
 - A test/explorer_page_test.dart
-01/06/26 09:51 [FEAT] (pending) `dev-pro-large` Completed Feature 1.6 case detail, snapshots, and evidence workspace: added routed `/cases/:caseId` investigative pages with seeded narrative, telemetry, snapshot, and evidence bundles; migrated explorer deep links toward immutable `issueId` identifiers; tightened responsive section headers and shared theme behavior for stable widget testing; and covered the new workspace with routed widget tests while validating direct web-server routes for both filtered cases and case detail views.
+01/06/26 09:51 [FEAT] (ff9cc7f) `dev-pro-large` Completed Feature 1.6 case detail, snapshots, and evidence workspace: added routed `/cases/:caseId` investigative pages with seeded narrative, telemetry, snapshot, and evidence bundles; migrated explorer deep links toward immutable `issueId` identifiers; tightened responsive section headers and shared theme behavior for stable widget testing; and covered the new workspace with routed widget tests while validating direct web-server routes for both filtered cases and case detail views.
 - M CURRENT_RELEASE.md
 - M CURRENT_TASK.md
 - M DECISIONS.md
@@ -108,3 +108,12 @@
 - M lib/src/features/overview/data/overview_repository.dart
 - M lib/src/ui/console_primitives.dart
 - M lib/src/ui/console_theme.dart
+01/06/26 10:04 [FEAT] (pending) `dev-pro-large` Completed Feature 1.7 reports and cross-project insights: replaced the reports placeholder with a routed analytics workspace backed by seeded aggregates, added time/severity/environment/project filters aligned to explorer conventions, surfaced trend/distribution/hotspot/spike cards with direct drill-downs into issues and cases, and validated the feature with new query/repository/widget tests plus a local browser preview under the developer session flag.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/app/app_router.dart
+- A lib/src/features/reports/data/reports_repository.dart
+- A lib/src/features/reports/domain/reports_models.dart
+- A lib/src/features/reports/reports_page.dart

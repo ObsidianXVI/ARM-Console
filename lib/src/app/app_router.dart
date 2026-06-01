@@ -9,6 +9,7 @@ import 'package:arm_console/src/features/explorer/issues_page.dart';
 import 'package:arm_console/src/features/overview/overview_page.dart';
 import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:arm_console/src/features/projects/projects_page.dart';
+import 'package:arm_console/src/features/reports/reports_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -159,8 +160,10 @@ final class AppRouter {
                ),
                GoRoute(
                  path: ConsoleDestination.reports.path,
-                 builder: (_, _) =>
-                     ReportsPage(projectController: projectController),
+                 builder: (_, GoRouterState state) => ReportsDashboardPage(
+                   projectController: projectController,
+                   uri: state.uri,
+                 ),
                ),
                GoRoute(
                  path: ConsoleDestination.settings.path,
