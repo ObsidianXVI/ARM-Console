@@ -17,10 +17,19 @@ class ProjectController extends ChangeNotifier {
     required ProjectRepository projectRepository,
     required ProjectConnectionValidator connectionValidator,
     ArmTelemetryGateway? telemetryGateway,
-  }) : _authController = authController,
-       _projectRepository = projectRepository,
-       _connectionValidator = connectionValidator,
-       _telemetryGateway = telemetryGateway;
+  }) : this._(
+         authController,
+         projectRepository,
+         connectionValidator,
+         telemetryGateway,
+       );
+
+  ProjectController._(
+    this._authController,
+    this._projectRepository,
+    this._connectionValidator, [
+    this._telemetryGateway,
+  ]);
 
   final AuthController _authController;
   final ProjectRepository _projectRepository;

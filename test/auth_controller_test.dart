@@ -4,6 +4,7 @@ import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/data/access_repository.dart';
 import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -140,7 +141,88 @@ void main() {
         expect(controller.session.stage, AuthStage.sessionExpired);
       },
     );
+
+    test(
+      'signs the user back out when console access lookup is unavailable',
+      () async {
+        final _ProjectAdminAuthGateway authGateway = _ProjectAdminAuthGateway();
+        final AuthController controller = AuthController(
+          authGateway: authGateway,
+          accessRepository: _ThrowingAccessRepository(
+            FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'unavailable',
+              message: 'Failed to get document because the client is offline.',
+            ),
+          ),
+        );
+        addTearDown(authGateway.dispose);
+        addTearDown(controller.dispose);
+
+        await controller.start();
+        await controller.signInWithGoogle();
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(controller.session.stage, AuthStage.signedOut);
+        expect(controller.session.isActionInProgress, isFalse);
+        expect(
+          controller.session.message,
+          'Signed in successfully, but the console could not reach Firestore to load your access scope. Check the Firestore database and your network access, then try again.',
+        );
+        expect(await authGateway.getCurrentIdentity(), isNull);
+      },
+    );
   });
+}
+
+class _ThrowingAccessRepository implements AccessRepository {
+  const _ThrowingAccessRepository(this.error);
+
+  final Object error;
+
+  @override
+  Future<UserProjectAccess> getAccessForEmail(String email) async {
+    throw error;
+  }
+}
+
+class _ProjectAdminAuthGateway implements AuthGateway {
+  final StreamController<AuthIdentity?> _controller =
+      StreamController<AuthIdentity?>.broadcast();
+  AuthIdentity? _currentIdentity;
+
+  @override
+  bool get canInteractiveSignIn => true;
+
+  @override
+  String? get unavailableReason => null;
+
+  @override
+  Stream<AuthIdentity?> authStateChanges() => _controller.stream;
+
+  @override
+  Future<AuthIdentity?> getCurrentIdentity() async => _currentIdentity;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    _currentIdentity = const AuthIdentity(
+      uid: 'project-admin-user',
+      email: 'admin@example.com',
+      claims: <String, Object?>{},
+    );
+    _controller.add(_currentIdentity);
+  }
+
+  @override
+  Future<void> signOut() async {
+    _currentIdentity = null;
+    _controller.add(null);
+  }
+
+  Future<void> dispose() async {
+    await _controller.close();
+  }
 }
 
 class _ThrowingAuthGateway implements AuthGateway {

@@ -1,4 +1,3 @@
-import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/overview/data/overview_repository.dart';
 import 'package:arm_console/src/features/overview/domain/overview_models.dart';
 import 'package:arm_console/src/features/projects/domain/project_models.dart';
@@ -11,8 +10,9 @@ class OverviewController extends ChangeNotifier {
   OverviewController({
     required ProjectController projectController,
     required OverviewRepository repository,
-  }) : _projectController = projectController,
-       _repository = repository;
+  }) : this._(projectController, repository);
+
+  OverviewController._(this._projectController, this._repository);
 
   final ProjectController _projectController;
   final OverviewRepository _repository;

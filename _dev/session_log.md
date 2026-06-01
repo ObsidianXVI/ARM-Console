@@ -163,3 +163,14 @@
 - M README.md
 - M _dev/session_log.md
 - A tool/flutter_with_console_env.sh
+01/06/26 12:41 [FIX] (pending) `dev-pro-large` Hardened post-sign-in auth bootstrap recovery for the live console Firebase flow: Firestore failures while resolving `console_access` now sign the user back out cleanly, surface an explicit recoverable error on the sign-in screen instead of throwing an uncaught runtime exception, and keep the repo fully green with analyzer cleanup plus new auth/widget regressions. Live sign-in is still blocked on the environment returning `[cloud_firestore/unavailable]` for the console Firestore reads.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/features/auth/auth_controller.dart
+- M lib/src/features/explorer/data/explorer_repository.dart
+- M lib/src/features/overview/data/overview_repository.dart
+- M lib/src/features/overview/overview_controller.dart
+- M lib/src/features/projects/project_controller.dart
+- M lib/src/features/reports/data/reports_repository.dart

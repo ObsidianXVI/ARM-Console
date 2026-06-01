@@ -13,18 +13,23 @@ The Firebase sign-in runtime hardening pass was completed and committed as `07c4
 - Added a local helper script, `tool/flutter_with_console_env.sh`, that reads the console Firebase client fields from `.env` and forwards only those values as `ARM_CONSOLE_FIREBASE_*` dart-defines.
 - Documented the helper workflow in `README.md` so live console bootstrap can be exercised locally without copying secrets into tracked files or bundling unrelated `.env` values.
 - Ran a live web-server bootstrap smoke check using the `.env`-backed helper and confirmed the app starts with real console Firebase configuration and reports no runtime errors during boot.
+- Hardened post-sign-in auth resolution so Firestore failures while loading `console_access` no longer escape as uncaught runtime errors or leave the sign-in button stuck in `Signing in...`.
+- Added controller and routed-widget regressions that verify a failed Firestore access lookup signs the user back out cleanly and returns the app to an explicit recoverable error state.
+- Cleared the outstanding analyzer diagnostics in the touched constructors and revalidated the repo with `flutter analyze` and the full `flutter test --concurrency=1` suite.
 
 ## Remaining work this session
-- Complete a manual browser Google sign-in against the live console Firebase project and verify post-auth shell/project access behavior.
+- Validate why the live console Firebase project returns `[cloud_firestore/unavailable]` when the signed-in app tries to read `console_access` / `console_projects`.
+- Repeat the manual browser Google sign-in smoke check and verify post-auth shell/project access once Firestore reads succeed.
 
 ## Definition of done
 - [x] local `.env` values can drive console Firebase bootstrap without copying secrets into tracked files
 - [x] the helper only forwards the console Firebase client fields and leaves unrelated `.env` entries untouched
 - [x] live console bootstrap starts successfully from the `.env`-backed helper without runtime errors
+- [x] post-sign-in Firestore bootstrap failures return the app to an explicit recoverable auth state instead of throwing an uncaught runtime error
 - [ ] interactive Google sign-in and post-auth shell access are manually smoke-validated against the live console Firebase project
 
 ## Next task after this one
-Complete live interactive sign-in smoke validation for the console Firebase project.
+Validate live console Firestore availability for post-auth access reads, then repeat interactive sign-in smoke validation.
 
 ## Blocked on / decisions needed
-No architecture blockers. Manual browser sign-in is still pending because it requires an interactive Google auth flow.
+No architecture blockers. The remaining blocker is environment-level: the live console Firebase project is still returning `[cloud_firestore/unavailable]` during the post-sign-in access lookup.

@@ -10,7 +10,9 @@ abstract interface class OverviewRepository {
 
 class AdaptiveOverviewRepository implements OverviewRepository {
   const AdaptiveOverviewRepository({ArmTelemetryGateway? gateway})
-    : _gateway = gateway;
+    : this._(gateway);
+
+  const AdaptiveOverviewRepository._(this._gateway);
 
   final ArmTelemetryGateway? _gateway;
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:arm_console/src/features/auth/data/access_repository.dart';
 import 'package:arm_console/src/features/auth/data/auth_gateway.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 class AuthController extends ChangeNotifier {
@@ -27,7 +28,7 @@ class AuthController extends ChangeNotifier {
 
     _authSubscription = authGateway.authStateChanges().listen(
       (AuthIdentity? identity) {
-        unawaited(_resolveIdentity(identity));
+        unawaited(_handleIdentityChanged(identity));
       },
       onError: (Object error, StackTrace stackTrace) {
         _applyAuthError(error);
@@ -37,7 +38,7 @@ class AuthController extends ChangeNotifier {
     try {
       final AuthIdentity? currentIdentity = await authGateway
           .getCurrentIdentity();
-      await _resolveIdentity(currentIdentity);
+      await _handleIdentityChanged(currentIdentity);
     } on Object catch (error) {
       _applyAuthError(error);
     }
@@ -135,6 +136,29 @@ class AuthController extends ChangeNotifier {
     );
   }
 
+  Future<void> _handleIdentityChanged(AuthIdentity? identity) async {
+    try {
+      await _resolveIdentity(identity);
+    } on Object catch (error) {
+      await _recoverFromIdentityResolutionFailure(identity, error);
+    }
+  }
+
+  Future<void> _recoverFromIdentityResolutionFailure(
+    AuthIdentity? identity,
+    Object error,
+  ) async {
+    if (identity != null) {
+      try {
+        await authGateway.signOut();
+      } on Object {
+        // Preserve the original failure as the user-facing error.
+      }
+    }
+
+    _applyAuthError(error);
+  }
+
   void _applyAuthError(Object error) {
     _setSession(
       AuthSession(stage: _stageForError(error), message: _errorMessage(error)),
@@ -148,6 +172,9 @@ class AuthController extends ChangeNotifier {
       }
       return AuthStage.signedOut;
     }
+    if (error case FirebaseException(plugin: 'cloud_firestore')) {
+      return AuthStage.signedOut;
+    }
     return AuthStage.signedOut;
   }
 
@@ -155,6 +182,12 @@ class AuthController extends ChangeNotifier {
     return switch (error) {
       AuthGatewayException(:final String? message) =>
         message ?? 'Authentication failed.',
+      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable') =>
+        'Signed in successfully, but the console could not reach Firestore to load your access scope. Check the Firestore database and your network access, then try again.',
+      FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied') =>
+        'Signed in successfully, but Firestore denied the console access lookup. Verify the console Firestore rules and your access mapping, then try again.',
+      FirebaseException(plugin: 'cloud_firestore') =>
+        'Signed in successfully, but the console could not load your access scope from Firestore.',
       _ => 'Authentication failed.',
     };
   }

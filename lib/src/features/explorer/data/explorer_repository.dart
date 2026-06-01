@@ -85,7 +85,9 @@ class InMemoryExplorerRepository implements ExplorerRepository {
 
 class AdaptiveExplorerRepository implements ExplorerRepository {
   const AdaptiveExplorerRepository({ArmTelemetryGateway? gateway})
-    : _gateway = gateway;
+    : this._(gateway);
+
+  const AdaptiveExplorerRepository._(this._gateway);
 
   final ArmTelemetryGateway? _gateway;
 

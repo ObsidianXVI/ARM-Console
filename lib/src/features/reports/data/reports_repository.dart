@@ -11,7 +11,9 @@ abstract interface class ReportsRepository {
 
 class AdaptiveReportsRepository implements ReportsRepository {
   const AdaptiveReportsRepository({ArmTelemetryGateway? gateway})
-    : _gateway = gateway;
+    : this._(gateway);
+
+  const AdaptiveReportsRepository._(this._gateway);
 
   final ArmTelemetryGateway? _gateway;
 

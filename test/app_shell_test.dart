@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:arm_console/src/app/arm_console_app.dart';
 import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/data/access_repository.dart';
@@ -7,6 +9,7 @@ import 'package:arm_console/src/features/projects/data/project_repository.dart';
 import 'package:arm_console/src/features/projects/domain/project_models.dart';
 import 'package:arm_console/src/features/projects/project_connection_validator.dart';
 import 'package:arm_console/src/features/projects/project_controller.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:arm_console/src/ui/console_primitives.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -180,6 +183,35 @@ void main() {
       expect(find.text('All projects'), findsAtLeastNWidgets(1));
     });
 
+    testWidgets('sign-in failure returns to recoverable Firestore error state', (
+      WidgetTester tester,
+    ) async {
+      await _setSurfaceSize(tester, const Size(1440, 1100));
+
+      final _ProjectAdminSignInAuthGateway gateway =
+          _ProjectAdminSignInAuthGateway();
+      final AuthController controller = AuthController(
+        authGateway: gateway,
+        accessRepository: _UnavailableAccessRepository(),
+      );
+
+      await tester.pumpWidget(ArmConsoleApp(authController: controller));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ARM Console sign in'), findsOneWidget);
+      expect(
+        find.text(
+          'Signed in successfully, but the console could not reach Firestore to load your access scope. Check the Firestore database and your network access, then try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Signing in...'), findsNothing);
+    });
+
     testWidgets('developer can change shell project scope from the switcher', (
       WidgetTester tester,
     ) async {
@@ -338,4 +370,49 @@ class _ExpiredSessionAuthGateway implements AuthGateway {
 
   @override
   Future<void> signOut() async {}
+}
+
+class _UnavailableAccessRepository implements AccessRepository {
+  @override
+  Future<UserProjectAccess> getAccessForEmail(String email) async {
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'unavailable',
+      message: 'Failed to get document because the client is offline.',
+    );
+  }
+}
+
+class _ProjectAdminSignInAuthGateway implements AuthGateway {
+  final StreamController<AuthIdentity?> _controller =
+      StreamController<AuthIdentity?>.broadcast();
+  AuthIdentity? _currentIdentity;
+
+  @override
+  bool get canInteractiveSignIn => true;
+
+  @override
+  String? get unavailableReason => null;
+
+  @override
+  Stream<AuthIdentity?> authStateChanges() => _controller.stream;
+
+  @override
+  Future<AuthIdentity?> getCurrentIdentity() async => _currentIdentity;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    _currentIdentity = const AuthIdentity(
+      uid: 'project-admin-user',
+      email: 'ops@example.com',
+      claims: <String, Object?>{},
+    );
+    _controller.add(_currentIdentity);
+  }
+
+  @override
+  Future<void> signOut() async {
+    _currentIdentity = null;
+    _controller.add(null);
+  }
 }

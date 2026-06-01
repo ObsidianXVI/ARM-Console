@@ -30,3 +30,6 @@
 - Backend Enablement — Firebase Sign-In Runtime Behavior
   - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 01/06/26.
   - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 46 tests).
+- Backend Enablement — Post-Sign-In Firestore Recovery
+  - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).
+  - `flutter test`: pass on 01/06/26 (`flutter test --concurrency=1`, 48 tests).
