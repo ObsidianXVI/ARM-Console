@@ -145,7 +145,7 @@ class _ProjectSwitcherChrome extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
@@ -155,6 +155,7 @@ class _ProjectSwitcherChrome extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     selectionLabel,
                     overflow: TextOverflow.ellipsis,
@@ -162,16 +163,6 @@ class _ProjectSwitcherChrome extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (selectedProject != null) ...<Widget>[
-                    const SizedBox(height: 2),
-                    Text(
-                      '${selectedProject!.environmentLabel} · ${selectedProject!.scopeLabel}',
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

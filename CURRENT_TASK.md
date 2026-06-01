@@ -1,36 +1,31 @@
 # CURRENT TASK
 
 ## Release · Feature · Task
-Release 1 · Feature 1.3 · Project Directory & Configuration
+Release 1 · Feature 1.4 · Overview Dashboard & Priority Triage
 
 ## Status
 COMPLETED
 
 ## What was done last session
-Feature 1.1 was completed and committed. The app now has the routed ARM Console shell, shared primitives, and baseline widget coverage.
+Feature 1.3 was completed and committed. The console now has the project registry, admin access management, project switcher, connection validation, and local UI preview mode.
 
 ## What was done this session
-- Replaced the placeholder projects surface with Feature 1.3 project-directory implementation.
-- Added console-owned project domain, repository, validation, and controller layers with in-memory and Firestore-backed flows.
-- Added the shell project switcher and propagated current project scope across the routed shell and placeholder pages.
-- Built the multi-section project registration and edit screen with metadata, Firebase config, admin allowlist editing, review summary, and read-only guardrails.
-- Implemented read-only connection validation through secondary Firebase app bootstrap plus Firestore and Storage probes.
-- Added an explicit local UI preview mode using `ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION=true` so the shell and project directory can be debugged without live Firebase wiring.
-- Added project-controller tests and expanded shell widget coverage for the new project-scope behavior.
-- Verified the feature with `dart analyze` via MCP, `flutter test`, and a browser preview of the local shell under the local-dev session.
+- Built the overview dashboard with scoped date/severity filtering, role-aware dashboard scope messaging, and urgent-first summary cards that drill into the downstream explorer routes.
+- Added deterministic overview repository and controller layers so the dashboard can render meaningful cross-project or project-scoped operational data before backend issue/case wiring lands.
+- Implemented clean loading, empty, no-access, and overloaded states plus widget/controller coverage for the new dashboard behaviors.
 
 ## Remaining work this session
 None.
 
 ## Definition of done
-- [x] projects can be listed, added, and edited
-- [x] the shell includes a working project switcher
-- [x] admin email access can be managed per project
-- [x] connection validation exists for configured projects
-- [x] read-only intent is clear in the setup flow and docs
+- [x] the overview page highlights urgent ARM activity first
+- [x] developers can see cross-project views while admins stay scoped
+- [x] date and project filters drive the dashboard consistently
+- [x] dashboard cards and charts link into deeper investigation paths
+- [x] empty, loading, and overloaded states are handled cleanly
 
 ## Next task after this one
-Feature 1.4 — Overview Dashboard & Priority Triage
+Feature 1.5 — Issues & Cases Explorer
 
 ## Blocked on / decisions needed
 No blockers recorded.

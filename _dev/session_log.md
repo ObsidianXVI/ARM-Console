@@ -42,13 +42,19 @@
 - M pubspec.lock
 - M test/app_shell_test.dart
 - A test/auth_controller_test.dart
-01/06/26 08:42 [FEAT] (pending) `dev-pro-large` Completed Feature 1.3 project directory and configuration: added the console-owned project registry and validation layers, wired shell-wide project scope switching, replaced the projects placeholder with a GCP-inspired registration and access-management workspace, introduced a local developer preview session for UI iteration, and covered the new scope/save flows with controller and widget tests.
+01/06/26 08:42 [FEAT] (9fac52d) `dev-pro-large` Completed Feature 1.3 project directory and configuration: added the console-owned project registry and validation layers, wired shell-wide project scope switching, replaced the projects placeholder with a GCP-inspired registration and access-management workspace, introduced a local developer preview session for UI iteration, and covered the new scope/save flows with controller and widget tests.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M DECISIONS.md
 - M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
 - M lib/main.dart
 - M lib/src/app/app_bootstrap.dart
 - M lib/src/app/app_router.dart
 - M lib/src/app/arm_console_app.dart
 - M lib/src/app/console_shell.dart
+- M lib/src/features/auth/domain/auth_models.dart
 - M lib/src/features/console_pages.dart
 - A lib/src/features/projects/data/firestore_project_repository.dart
 - A lib/src/features/projects/data/project_repository.dart
@@ -57,4 +63,17 @@
 - A lib/src/features/projects/project_controller.dart
 - A lib/src/features/projects/project_switcher.dart
 - A lib/src/features/projects/projects_page.dart
-- M pubspec.yaml
+- A test/project_controller_test.dart
+01/06/26 09:25 [FEAT] (pending) `dev-pro-large` Completed Feature 1.4 overview dashboard and priority triage: added a scoped overview data layer and controller, replaced the placeholder landing page with a GCP-style urgent-first dashboard, surfaced project-aware triage panels and drill-down cards for the upcoming explorer routes, and covered the dashboard with controller and widget tests while keeping responsive and degraded states clean for local preview work.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/app/app_router.dart
+- M lib/src/features/projects/project_switcher.dart
+- A lib/src/features/overview/data/overview_repository.dart
+- A lib/src/features/overview/domain/overview_models.dart
+- A lib/src/features/overview/overview_controller.dart
+- A lib/src/features/overview/overview_page.dart
+- A test/overview_controller_test.dart
+- A test/overview_page_test.dart

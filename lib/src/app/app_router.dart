@@ -3,6 +3,7 @@ import 'package:arm_console/src/features/auth/auth_controller.dart';
 import 'package:arm_console/src/features/auth/auth_pages.dart';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 import 'package:arm_console/src/features/console_pages.dart';
+import 'package:arm_console/src/features/overview/overview_page.dart';
 import 'package:arm_console/src/features/projects/project_controller.dart';
 import 'package:arm_console/src/features/projects/projects_page.dart';
 import 'package:flutter/material.dart';
@@ -119,8 +120,9 @@ final class AppRouter {
              routes: <RouteBase>[
                GoRoute(
                  path: ConsoleDestination.overview.path,
-                 builder: (_, _) =>
-                     OverviewPage(projectController: projectController),
+                 builder: (_, _) => OverviewDashboardPage(
+                   projectController: projectController,
+                 ),
                ),
                GoRoute(
                  path: ConsoleDestination.projects.path,
