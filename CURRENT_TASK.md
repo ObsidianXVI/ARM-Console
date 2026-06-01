@@ -1,30 +1,30 @@
 # CURRENT TASK
 
 ## Release · Feature · Task
-Release 1 · Backend Enablement · Firebase Sign-In Runtime Behavior
+Release 1 · Backend Enablement · Production Smoke Validation
 
 ## Status
-COMPLETED
+IN PROGRESS
 
 ## What was done last session
-The monitored-project permission-flow hardening pass was completed and committed as `0662f83`. The console now separates project-registry visibility from telemetry-readable scope so unreadable monitored projects no longer poison the routed data pages.
+The Firebase sign-in runtime hardening pass was completed and committed as `07c4318`. The signed-out console now disables sign-in cleanly when live Firebase auth is unavailable and stays explicit about fallback mode.
 
 ## What was done this session
-- Exposed interactive sign-in capability from the auth gateway layer so the signed-out runtime flow now knows whether real Firebase Google sign-in is actually available or the app is operating in fallback mode.
-- Hardened the signed-out page to disable the Google sign-in action when console Firebase auth is unavailable and to show an explicit runtime message instead of waiting for the user to click into a failure.
-- Updated auth-focused widget/test doubles for the new runtime capability contract and reran `dart analyze` via MCP plus the full `flutter test --concurrency=1` suite successfully.
+- Added a local helper script, `tool/flutter_with_console_env.sh`, that reads the console Firebase client fields from `.env` and forwards only those values as `ARM_CONSOLE_FIREBASE_*` dart-defines.
+- Documented the helper workflow in `README.md` so live console bootstrap can be exercised locally without copying secrets into tracked files or bundling unrelated `.env` values.
+- Ran a live web-server bootstrap smoke check using the `.env`-backed helper and confirmed the app starts with real console Firebase configuration and reports no runtime errors during boot.
 
 ## Remaining work this session
-None.
+- Complete a manual browser Google sign-in against the live console Firebase project and verify post-auth shell/project access behavior.
 
 ## Definition of done
-- [x] the signed-out runtime path explicitly distinguishes between live Firebase auth and fallback mode
-- [x] the sign-in action is disabled when console Firebase auth is unavailable instead of presenting a dead runtime path
-- [x] auth test doubles implement the new capability contract and the full suite remains green
-- [x] existing live-sign-in and signed-out routing behavior stays intact
+- [x] local `.env` values can drive console Firebase bootstrap without copying secrets into tracked files
+- [x] the helper only forwards the console Firebase client fields and leaves unrelated `.env` entries untouched
+- [x] live console bootstrap starts successfully from the `.env`-backed helper without runtime errors
+- [ ] interactive Google sign-in and post-auth shell access are manually smoke-validated against the live console Firebase project
 
 ## Next task after this one
-Production smoke validation for live console Firebase auth/bootstrap once the console Firebase environment values are available.
+Complete live interactive sign-in smoke validation for the console Firebase project.
 
 ## Blocked on / decisions needed
-No open blockers for the auth-runtime hardening pass.
+No architecture blockers. Manual browser sign-in is still pending because it requires an interactive Google auth flow.

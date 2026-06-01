@@ -54,6 +54,16 @@ Optional values:
 
 If these values are absent, the app stays in a local fallback mode and shows an explicit sign-in unavailable message instead of crashing.
 
+### Local `.env` helper
+
+The repo expects local secrets to live in `.env`. If your local file already uses the shorter `FB_*` keys, use the helper below so Flutter receives the expected `ARM_CONSOLE_FIREBASE_*` dart-defines without copying values into tracked files:
+
+```bash
+bash tool/flutter_with_console_env.sh run -d chrome
+```
+
+The helper only forwards the console Firebase client fields. It does not inject unrelated `.env` values.
+
 ### Optional local UI preview
 
 When you want to iterate on the shell and page UI without wiring live Firebase first, run the app with:

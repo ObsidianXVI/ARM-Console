@@ -157,3 +157,9 @@
 - M lib/src/features/auth/auth_pages.dart
 - M lib/src/features/auth/data/auth_gateway.dart
 - M lib/src/features/auth/data/firebase_auth_gateway.dart
+01/06/26 11:16 [FEAT] (pending) `dev-pro-large` Started live console Firebase smoke validation: added a local helper that maps `.env` `FB_*` console Firebase values into the expected dart-defines without forwarding unrelated secrets, documented that workflow in the README, and used the helper to boot the web app against the real console Firebase config with a clean runtime bootstrap. Manual Google popup sign-in verification is still pending.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- A tool/flutter_with_console_env.sh
