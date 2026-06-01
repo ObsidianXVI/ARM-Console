@@ -148,3 +148,12 @@
 - M lib/src/features/overview/overview_page.dart
 - M lib/src/features/projects/project_controller.dart
 - M lib/src/features/reports/reports_page.dart
+01/06/26 11:16 [FEAT] (pending) `dev-pro-large` Completed the Firebase sign-in runtime hardening pass: exposed auth-gateway capability state so the signed-out runtime flow now knows whether real Firebase auth is available, disabled the Google sign-in action when the console is booted without live Firebase auth configuration, surfaced an explicit fallback-mode message instead of a click-then-fail path, and revalidated the full suite with the updated auth/runtime contract.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M lib/src/features/auth/auth_controller.dart
+- M lib/src/features/auth/auth_pages.dart
+- M lib/src/features/auth/data/auth_gateway.dart
+- M lib/src/features/auth/data/firebase_auth_gateway.dart

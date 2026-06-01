@@ -148,6 +148,12 @@ class _ThrowingAuthGateway implements AuthGateway {
       StreamController<AuthIdentity?>.broadcast();
 
   @override
+  bool get canInteractiveSignIn => true;
+
+  @override
+  String? get unavailableReason => null;
+
+  @override
   Stream<AuthIdentity?> authStateChanges() => _controller.stream;
 
   @override

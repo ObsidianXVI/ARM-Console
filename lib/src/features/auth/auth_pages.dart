@@ -35,6 +35,11 @@ class SignInPage extends StatelessWidget {
       builder: (BuildContext context, _) {
         final AuthSession session = authController.session;
         final bool isBusy = session.isActionInProgress;
+        final bool canInteractiveSignIn = authController.canInteractiveSignIn;
+        final String defaultMessage = canInteractiveSignIn
+            ? 'Authentication uses Firebase Auth. Developer accounts use custom claims while project-admin scope is loaded from the console access repository.'
+            : (authController.signInUnavailableReason ??
+                  'Sign-in is unavailable because the console Firebase configuration is incomplete.');
 
         return Scaffold(
           body: DecoratedBox(
@@ -65,15 +70,12 @@ class SignInPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        session.message ??
-                            'Authentication uses Firebase Auth. Developer accounts '
-                                'use custom claims while project-admin scope is '
-                                'loaded from the console access repository.',
+                        session.message ?? defaultMessage,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 24),
                       FilledButton.icon(
-                        onPressed: isBusy
+                        onPressed: isBusy || !canInteractiveSignIn
                             ? null
                             : () {
                                 authController.signInWithGoogle();

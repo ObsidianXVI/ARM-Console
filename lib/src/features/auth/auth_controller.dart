@@ -16,6 +16,8 @@ class AuthController extends ChangeNotifier {
   bool _started = false;
 
   AuthSession get session => _session;
+  bool get canInteractiveSignIn => authGateway.canInteractiveSignIn;
+  String? get signInUnavailableReason => authGateway.unavailableReason;
 
   Future<void> start() async {
     if (_started) {

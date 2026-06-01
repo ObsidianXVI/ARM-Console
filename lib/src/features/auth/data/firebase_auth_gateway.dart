@@ -12,6 +12,12 @@ class FirebaseAuthGateway implements AuthGateway {
   final FirebaseAuth _firebaseAuth;
 
   @override
+  bool get canInteractiveSignIn => true;
+
+  @override
+  String? get unavailableReason => null;
+
+  @override
   Stream<AuthIdentity?> authStateChanges() {
     return _firebaseAuth.idTokenChanges().asyncMap(_mapUser);
   }

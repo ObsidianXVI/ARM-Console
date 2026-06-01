@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:arm_console/src/features/auth/domain/auth_models.dart';
 
 abstract interface class AuthGateway {
+  bool get canInteractiveSignIn;
+  String? get unavailableReason;
+
   Stream<AuthIdentity?> authStateChanges();
   Future<AuthIdentity?> getCurrentIdentity();
   Future<void> signInWithGoogle();
@@ -19,6 +22,14 @@ class InMemoryAuthGateway implements AuthGateway {
   final StreamController<AuthIdentity?> _controller =
       StreamController<AuthIdentity?>.broadcast();
   AuthIdentity? _currentIdentity;
+
+  @override
+  bool get canInteractiveSignIn => allowInteractiveSignIn;
+
+  @override
+  String? get unavailableReason => allowInteractiveSignIn
+      ? null
+      : 'Sign-in is unavailable because Firebase credentials are not configured.';
 
   @override
   Stream<AuthIdentity?> authStateChanges() => _controller.stream;

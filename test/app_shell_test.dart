@@ -28,6 +28,20 @@ void main() {
 
       expect(find.text('ARM Console sign in'), findsOneWidget);
       expect(find.text('Continue with Google'), findsOneWidget);
+      expect(
+        find.text(
+          'Sign-in is unavailable because Firebase credentials are not configured.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Continue with Google'),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets('developer claim reaches the routed shell', (
@@ -299,6 +313,12 @@ Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {
 }
 
 class _ExpiredSessionAuthGateway implements AuthGateway {
+  @override
+  bool get canInteractiveSignIn => true;
+
+  @override
+  String? get unavailableReason => null;
+
   @override
   Stream<AuthIdentity?> authStateChanges() =>
       const Stream<AuthIdentity?>.empty();
