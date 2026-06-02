@@ -431,9 +431,9 @@ class _ReportsScopeBanner extends StatelessWidget {
         ? '${snapshot.activeProjects.first.name} · ${snapshot.activeProjects.first.environmentLabel}'
         : '${snapshot.activeProjects.length} projects in scope';
     final String description = projectLocked
-        ? 'Project-admin sessions stay pinned to the assigned project while still supporting routed range, severity, and environment filters.'
+        ? 'Project-scoped sessions stay pinned to assigned projects while still supporting routed range, severity, and environment filters.'
         : snapshot.crossProjectComparisonAvailable
-        ? 'Developer sessions can compare hotspots across projects and drill straight into the routed explorers from any report card.'
+        ? 'Superuser sessions can compare hotspots across projects and drill straight into the routed explorers from any report card.'
         : 'The current route is focused on a single project, so cross-project comparisons collapse into project-specific reporting.';
 
     return Container(

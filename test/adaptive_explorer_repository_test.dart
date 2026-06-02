@@ -16,7 +16,8 @@ void main() {
         messagingSenderId: '123',
         projectId: 'zeaus-co',
       ),
-      adminEmails: const <String>[],
+      developerEmails: const <String>[],
+      viewerEmails: const <String>[],
       isReadOnlyConsole: true,
       connectionState: ProjectConnectionState.unknown(),
     );

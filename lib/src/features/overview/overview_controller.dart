@@ -65,11 +65,9 @@ class OverviewController extends ChangeNotifier {
   String get scopeDescription {
     if (_projectController.canManageProjects &&
         _projectController.isAllProjectsSelected) {
-      return 'Cross-project view (developer)';
+      return 'Cross-project view (superuser)';
     }
-    return _projectController.canManageProjects
-        ? 'Project-scoped view (developer)'
-        : 'Project-scoped view (admin)';
+    return 'Project-scoped view (${_projectController.accessLabel.toLowerCase()})';
   }
 
   List<OverviewProjectReference> get activeProjects {

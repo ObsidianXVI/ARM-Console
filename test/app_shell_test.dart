@@ -47,7 +47,7 @@ void main() {
       );
     });
 
-    testWidgets('developer claim reaches the routed shell', (
+    testWidgets('superuser claim reaches the routed shell', (
       WidgetTester tester,
     ) async {
       await _setSurfaceSize(tester, const Size(1440, 1100));
@@ -81,7 +81,7 @@ void main() {
       expect(find.text('Critical issues'), findsOneWidget);
     });
 
-    testWidgets('project admins stay scoped to assigned projects', (
+    testWidgets('project-scoped users stay scoped to assigned projects', (
       WidgetTester tester,
     ) async {
       await _setSurfaceSize(tester, const Size(1440, 1100));
@@ -96,8 +96,11 @@ void main() {
           allowInteractiveSignIn: false,
         ),
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform', 'customer-portal'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'ops@example.com': <String, ProjectAccessRole>{
+              'core-platform': ProjectAccessRole.viewer,
+              'customer-portal': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -212,7 +215,7 @@ void main() {
       expect(find.text('Signing in...'), findsNothing);
     });
 
-    testWidgets('developer can change shell project scope from the switcher', (
+    testWidgets('superuser can change shell project scope from the switcher', (
       WidgetTester tester,
     ) async {
       await _setSurfaceSize(tester, const Size(1440, 1100));
@@ -314,7 +317,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'core-platform-prod',
           ),
-          adminEmails: <String>['ops@example.com', 'lead@example.com'],
+          developerEmails: <String>['lead@example.com'],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -328,7 +332,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'customer-portal-prod',
           ),
-          adminEmails: <String>['ops@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -403,7 +408,7 @@ class _ProjectAdminSignInAuthGateway implements AuthGateway {
   @override
   Future<void> signInWithGoogle() async {
     _currentIdentity = const AuthIdentity(
-      uid: 'project-admin-user',
+      uid: 'project-viewer-user',
       email: 'ops@example.com',
       claims: <String, Object?>{},
     );

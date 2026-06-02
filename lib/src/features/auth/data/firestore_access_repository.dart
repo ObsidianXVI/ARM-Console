@@ -20,13 +20,40 @@ class FirestoreAccessRepository implements AccessRepository {
         .get();
 
     final Map<String, dynamic> data = snapshot.data() ?? <String, dynamic>{};
-    final Set<String> projectIds = _readProjectIds(data);
+    final Map<String, ProjectAccessRole> projectRoles = _readProjectRoles(data);
 
-    return UserProjectAccess(email: normalizedEmail, projectIds: projectIds);
+    return UserProjectAccess(
+      email: normalizedEmail,
+      projectRoles: projectRoles,
+    );
   }
 
-  Set<String> _readProjectIds(Map<String, dynamic> data) {
-    final Object? rawProjectIds = data['projectIds'] ?? data['projects'];
+  Map<String, ProjectAccessRole> _readProjectRoles(Map<String, dynamic> data) {
+    final Set<String> developerProjectIds = _readProjectIds(
+      data['developerProjectIds'],
+    );
+    final Set<String> viewerProjectIds = _readProjectIds(
+      data['viewerProjectIds'],
+    );
+    final Set<String> legacyProjectIds =
+        developerProjectIds.isEmpty && viewerProjectIds.isEmpty
+        ? _readProjectIds(data['projectIds'] ?? data['projects'])
+        : const <String>{};
+
+    final Map<String, ProjectAccessRole> roles = <String, ProjectAccessRole>{};
+    for (final String projectId in viewerProjectIds) {
+      roles[projectId] = ProjectAccessRole.viewer;
+    }
+    for (final String projectId in legacyProjectIds) {
+      roles[projectId] = ProjectAccessRole.viewer;
+    }
+    for (final String projectId in developerProjectIds) {
+      roles[projectId] = ProjectAccessRole.developer;
+    }
+    return roles;
+  }
+
+  Set<String> _readProjectIds(Object? rawProjectIds) {
     if (rawProjectIds is! List<Object?>) {
       return const <String>{};
     }

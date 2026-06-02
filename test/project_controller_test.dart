@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ProjectController', () {
-    test('developer sessions default to all visible projects', () async {
+    test('superuser sessions default to all visible projects', () async {
       final AuthController authController = AuthController(
         authGateway: InMemoryAuthGateway(
           initialIdentity: const AuthIdentity(
@@ -43,7 +43,7 @@ void main() {
       expect(projectController.visibleProjects.length, 2);
     });
 
-    test('project-admin sessions stay filtered to allowed projects', () async {
+    test('project-scoped sessions stay filtered to allowed projects', () async {
       final AuthController authController = AuthController(
         authGateway: InMemoryAuthGateway(
           initialIdentity: const AuthIdentity(
@@ -54,8 +54,10 @@ void main() {
           allowInteractiveSignIn: false,
         ),
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'ops@example.com': <String, ProjectAccessRole>{
+              'core-platform': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -85,7 +87,7 @@ void main() {
     });
 
     test(
-      'developer save persists project selection and validation summary',
+      'superuser save persists project selection and validation summary',
       () async {
         final AuthController authController = AuthController(
           authGateway: InMemoryAuthGateway(
@@ -124,7 +126,8 @@ void main() {
               messagingSenderId: 'sender-id',
               projectId: 'new-monitor-staging',
             ),
-            adminEmails: const <String>['ops@example.com'],
+            developerEmails: const <String>['ops@example.com'],
+            viewerEmails: const <String>[],
           ),
         );
 
@@ -168,7 +171,8 @@ void main() {
                   messagingSenderId: '123',
                   projectId: 'readable-project',
                 ),
-                adminEmails: <String>[],
+                developerEmails: <String>[],
+                viewerEmails: <String>[],
                 isReadOnlyConsole: true,
                 connectionState: ProjectConnectionState.unknown(),
               ),
@@ -182,7 +186,8 @@ void main() {
                   messagingSenderId: '456',
                   projectId: 'blocked-project',
                 ),
-                adminEmails: <String>[],
+                developerEmails: <String>[],
+                viewerEmails: <String>[],
                 isReadOnlyConsole: true,
                 connectionState: ProjectConnectionState.unknown(),
               ),
@@ -214,7 +219,7 @@ void main() {
     );
 
     test(
-      'project-admin subscriptions request only assigned project ids',
+      'project-scoped subscriptions request only assigned project ids',
       () async {
         final AuthController authController = AuthController(
           authGateway: InMemoryAuthGateway(
@@ -226,8 +231,10 @@ void main() {
             allowInteractiveSignIn: false,
           ),
           accessRepository: const InMemoryAccessRepository(
-            projectScopesByEmail: <String, Set<String>>{
-              'ops@example.com': <String>{'core-platform'},
+            projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+              'ops@example.com': <String, ProjectAccessRole>{
+                'core-platform': ProjectAccessRole.viewer,
+              },
             },
           ),
         );
@@ -322,7 +329,8 @@ const List<ConsoleProject> _seedProjects = <ConsoleProject>[
       messagingSenderId: 'sender-id',
       projectId: 'core-platform-prod',
     ),
-    adminEmails: <String>['ops@example.com'],
+    developerEmails: <String>[],
+    viewerEmails: <String>['ops@example.com'],
     isReadOnlyConsole: true,
     connectionState: ProjectConnectionState.unknown(),
   ),
@@ -336,7 +344,8 @@ const List<ConsoleProject> _seedProjects = <ConsoleProject>[
       messagingSenderId: 'sender-id',
       projectId: 'customer-portal-prod',
     ),
-    adminEmails: <String>['portal-admin@example.com'],
+    developerEmails: <String>[],
+    viewerEmails: <String>['portal-admin@example.com'],
     isReadOnlyConsole: true,
     connectionState: ProjectConnectionState.unknown(),
   ),

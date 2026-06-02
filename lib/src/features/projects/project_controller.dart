@@ -69,12 +69,23 @@ class ProjectController extends ChangeNotifier {
   ProjectValidationResult? get latestValidation => _latestValidation;
   String? get latestValidationSignature => _latestValidationSignature;
 
-  bool get canManageProjects => _session.role == AuthRole.developer;
-  bool get canSelectAll => _session.role == AuthRole.developer;
+  bool get canManageProjects => _session.isSuperuser;
+  bool get canSelectAll => _session.isSuperuser;
   bool get isAllProjectsSelected => canSelectAll && _selectedProjectId == null;
   bool get hasProjects => _visibleProjects.isNotEmpty;
   bool get hasTelemetryRestrictedProjects =>
       _telemetryBlockedProjectMessages.isNotEmpty;
+  bool get canEditCurrentProjectData =>
+      _session.canWriteProject(_selectedProjectId ?? '');
+
+  String get accessLabel {
+    return switch (_session.role) {
+      AuthRole.superuser => 'Superuser',
+      AuthRole.developer => 'Developer',
+      AuthRole.viewer => 'Viewer',
+      null => 'Unknown',
+    };
+  }
 
   UnmodifiableListView<ConsoleProject> get visibleProjects =>
       UnmodifiableListView<ConsoleProject>(_visibleProjects);
@@ -191,8 +202,7 @@ class ProjectController extends ChangeNotifier {
 
   Future<bool> saveDraft(ProjectDraft draft) async {
     if (!canManageProjects) {
-      _noticeMessage =
-          'Only developer sessions can change the project directory.';
+      _noticeMessage = 'Only the superuser can change the project directory.';
       _noticeStatus = ProjectConnectionStatus.failed;
       notifyListeners();
       return false;
@@ -337,13 +347,12 @@ class ProjectController extends ChangeNotifier {
       return;
     }
 
-    if (_session.role == AuthRole.developer) {
+    if (_session.isSuperuser) {
       _visibleProjects = List<ConsoleProject>.from(_allProjects);
     } else {
       _visibleProjects = _allProjects
           .where(
-            (ConsoleProject project) =>
-                _session.allowedProjectIds.contains(project.id),
+            (ConsoleProject project) => _session.canReadProject(project.id),
           )
           .toList();
     }
@@ -355,8 +364,8 @@ class ProjectController extends ChangeNotifier {
         );
     if (!selectionExists) {
       _selectedProjectId = switch (_session.role) {
-        AuthRole.developer => null,
-        AuthRole.projectAdmin =>
+        AuthRole.superuser => null,
+        AuthRole.developer || AuthRole.viewer =>
           _visibleProjects.isEmpty ? null : _visibleProjects.first.id,
         null => null,
       };
@@ -511,9 +520,9 @@ extension on ProjectController {
         shouldSubscribe: false,
       );
     }
-    if (_session.role == AuthRole.developer) {
+    if (_session.role == AuthRole.superuser) {
       return const _ProjectSubscriptionScope(
-        signature: 'developer:all',
+        signature: 'superuser:all',
         shouldSubscribe: true,
       );
     }

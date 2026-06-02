@@ -78,8 +78,7 @@ class ConsoleShell extends StatelessWidget {
             actions: <Widget>[
               _ShellSearchField(compact: isCompact),
               const SizedBox(width: 12),
-              if (!isCompact)
-                ProjectSwitcher(controller: projectController),
+              if (!isCompact) ProjectSwitcher(controller: projectController),
               IconButton(
                 tooltip: 'Notifications placeholder',
                 onPressed: () {},
@@ -132,7 +131,6 @@ class ConsoleShell extends StatelessWidget {
       },
     );
   }
-
 }
 
 class _ShellHeader extends StatelessWidget {
@@ -153,7 +151,7 @@ class _ShellHeader extends StatelessWidget {
     return ListenableBuilder(
       listenable: projectController,
       builder: (BuildContext context, Widget? child) {
-        final String scopeLabel = authSession.role == AuthRole.developer
+        final String scopeLabel = authSession.role == AuthRole.superuser
             ? projectController.selectionLabel
             : projectController.selectionLabel == 'Loading projects'
             ? destination.label
@@ -165,7 +163,9 @@ class _ShellHeader extends StatelessWidget {
           children: <Widget>[
             Text(
               'ARM Console',
-              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             Text(
               '${destination.label} · $scopeLabel',
@@ -335,9 +335,9 @@ class _ShellNavigation extends StatelessWidget {
           ConsoleSurface(
             padding: const EdgeInsets.all(16),
             child: Text(
-              authSession.role == AuthRole.developer
-                  ? 'Developer claims unlock cross-project access across the console.'
-                  : 'Project-admin sessions stay limited to assigned projects.',
+              authSession.role == AuthRole.superuser
+                  ? 'Superuser claims unlock cross-project access and registry control across the console.'
+                  : 'Project-scoped developer and viewer sessions stay limited to their assigned projects.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

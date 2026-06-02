@@ -38,14 +38,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
       TextEditingController();
   final TextEditingController _iosClientIdController = TextEditingController();
   final TextEditingController _iosBundleIdController = TextEditingController();
-  final TextEditingController _adminEmailController = TextEditingController();
+  final TextEditingController _developerEmailController =
+      TextEditingController();
+  final TextEditingController _viewerEmailController = TextEditingController();
 
   ProjectEnvironment _environment = ProjectEnvironment.production;
-  List<String> _adminEmails = const <String>[];
+  List<String> _developerEmails = const <String>[];
+  List<String> _viewerEmails = const <String>[];
   bool _isHydrating = false;
   bool _projectIdEditedManually = false;
   String? _activeProjectId;
-  String? _adminEmailError;
+  String? _developerEmailError;
+  String? _viewerEmailError;
 
   @override
   void initState() {
@@ -83,7 +87,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
     _androidClientIdController.dispose();
     _iosClientIdController.dispose();
     _iosBundleIdController.dispose();
-    _adminEmailController.dispose();
+    _developerEmailController.dispose();
+    _viewerEmailController.dispose();
     super.dispose();
   }
 
@@ -100,7 +105,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 eyebrow: 'Registry',
                 title: 'Projects',
                 description:
-                    'Register monitored projects, validate their Firebase read path, and maintain the admin allowlist without ever writing to ARM evidence data.',
+                    'Register monitored projects, validate their Firebase read path, and maintain developer and viewer access without ever writing to ARM evidence data.',
                 actions: widget.controller.canManageProjects
                     ? <Widget>[
                         FilledButton.icon(
@@ -124,9 +129,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   ),
                   _InfoPill(
                     label: 'Access',
-                    value: widget.controller.canManageProjects
-                        ? 'Developer'
-                        : 'Project admin',
+                    value: widget.controller.accessLabel,
                   ),
                 ],
               ),
@@ -188,10 +191,13 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   androidClientIdController: _androidClientIdController,
                   iosClientIdController: _iosClientIdController,
                   iosBundleIdController: _iosBundleIdController,
-                  adminEmailController: _adminEmailController,
+                  developerEmailController: _developerEmailController,
+                  viewerEmailController: _viewerEmailController,
                   environment: _environment,
-                  adminEmails: _adminEmails,
-                  adminEmailError: _adminEmailError,
+                  developerEmails: _developerEmails,
+                  viewerEmails: _viewerEmails,
+                  developerEmailError: _developerEmailError,
+                  viewerEmailError: _viewerEmailError,
                   activeProjectId: _activeProjectId,
                   controller: widget.controller,
                   onEnvironmentChanged: (ProjectEnvironment nextEnvironment) {
@@ -199,8 +205,15 @@ class _ProjectsPageState extends State<ProjectsPage> {
                       _environment = nextEnvironment;
                     });
                   },
-                  onAddAdmin: _addAdminEmail,
-                  onRemoveAdmin: _removeAdminEmail,
+                  onAddDeveloper: () =>
+                      _addRoleEmail(ProjectAccessRole.developer),
+                  onAddViewer: () => _addRoleEmail(ProjectAccessRole.viewer),
+                  onRemoveDeveloper: (String email) {
+                    _removeRoleEmail(ProjectAccessRole.developer, email);
+                  },
+                  onRemoveViewer: (String email) {
+                    _removeRoleEmail(ProjectAccessRole.viewer, email);
+                  },
                   onValidate: _validateDraft,
                   onSave: _saveDraft,
                   currentDraft: _currentDraft(),
@@ -302,8 +315,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
     setState(() {
       _environment = draft.environment;
-      _adminEmails = List<String>.from(draft.adminEmails);
-      _adminEmailError = null;
+      _developerEmails = List<String>.from(draft.developerEmails);
+      _viewerEmails = List<String>.from(draft.viewerEmails);
+      _developerEmailError = null;
+      _viewerEmailError = null;
       _activeProjectId = project?.id;
       _projectIdEditedManually = project != null;
     });
@@ -350,7 +365,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
         iosClientId: _iosClientIdController.text,
         iosBundleId: _iosBundleIdController.text,
       ),
-      adminEmails: _adminEmails,
+      developerEmails: _developerEmails,
+      viewerEmails: _viewerEmails,
     );
   }
 
@@ -368,40 +384,85 @@ class _ProjectsPageState extends State<ProjectsPage> {
         ProjectDraft.fromProject(currentProject).validationSignature;
   }
 
-  void _addAdminEmail() {
-    final String normalizedEmail = normalizeEmail(_adminEmailController.text);
+  void _addRoleEmail(ProjectAccessRole role) {
+    final TextEditingController controller = switch (role) {
+      ProjectAccessRole.developer => _developerEmailController,
+      ProjectAccessRole.viewer => _viewerEmailController,
+    };
+    final List<String> currentEmails = switch (role) {
+      ProjectAccessRole.developer => _developerEmails,
+      ProjectAccessRole.viewer => _viewerEmails,
+    };
+    final List<String> otherEmails = switch (role) {
+      ProjectAccessRole.developer => _viewerEmails,
+      ProjectAccessRole.viewer => _developerEmails,
+    };
+    final String normalizedEmail = normalizeEmail(controller.text);
     if (normalizedEmail.isEmpty) {
       setState(() {
-        _adminEmailError = 'Enter an admin email address to add it.';
+        _setRoleEmailError(role, 'Enter an email address to add it.');
       });
       return;
     }
     if (!_emailPattern.hasMatch(normalizedEmail)) {
       setState(() {
-        _adminEmailError = 'Use a valid email address.';
+        _setRoleEmailError(role, 'Use a valid email address.');
       });
       return;
     }
-    if (_adminEmails.contains(normalizedEmail)) {
+    if (currentEmails.contains(normalizedEmail)) {
       setState(() {
-        _adminEmailError = 'That admin email is already assigned here.';
+        _setRoleEmailError(
+          role,
+          'That email is already assigned to this role.',
+        );
+      });
+      return;
+    }
+    if (otherEmails.contains(normalizedEmail)) {
+      setState(() {
+        _setRoleEmailError(
+          role,
+          'That email is already assigned to the other project role.',
+        );
       });
       return;
     }
 
     setState(() {
-      _adminEmails = <String>[..._adminEmails, normalizedEmail]..sort();
-      _adminEmailController.clear();
-      _adminEmailError = null;
+      if (role == ProjectAccessRole.developer) {
+        _developerEmails = <String>[..._developerEmails, normalizedEmail]
+          ..sort();
+        _developerEmailController.clear();
+        _developerEmailError = null;
+      } else {
+        _viewerEmails = <String>[..._viewerEmails, normalizedEmail]..sort();
+        _viewerEmailController.clear();
+        _viewerEmailError = null;
+      }
     });
   }
 
-  void _removeAdminEmail(String email) {
+  void _removeRoleEmail(ProjectAccessRole role, String email) {
     setState(() {
-      _adminEmails = _adminEmails
-          .where((String item) => item != email)
-          .toList();
+      if (role == ProjectAccessRole.developer) {
+        _developerEmails = _developerEmails
+            .where((String item) => item != email)
+            .toList();
+      } else {
+        _viewerEmails = _viewerEmails
+            .where((String item) => item != email)
+            .toList();
+      }
     });
+  }
+
+  void _setRoleEmailError(ProjectAccessRole role, String? message) {
+    if (role == ProjectAccessRole.developer) {
+      _developerEmailError = message;
+    } else {
+      _viewerEmailError = message;
+    }
   }
 }
 
@@ -428,7 +489,7 @@ class _ProjectDirectoryPane extends StatelessWidget {
                 ? 'No configured projects'
                 : 'No assigned projects',
             message: controller.canManageProjects
-                ? 'Create the first project entry to capture Firebase connection details and admin access.'
+                ? 'Create the first project entry to capture Firebase connection details and scoped access.'
                 : 'Your account does not currently have any project entries in scope.',
           ),
         ),
@@ -476,15 +537,20 @@ class _ProjectEditorPane extends StatelessWidget {
     required this.androidClientIdController,
     required this.iosClientIdController,
     required this.iosBundleIdController,
-    required this.adminEmailController,
+    required this.developerEmailController,
+    required this.viewerEmailController,
     required this.environment,
-    required this.adminEmails,
-    required this.adminEmailError,
+    required this.developerEmails,
+    required this.viewerEmails,
+    required this.developerEmailError,
+    required this.viewerEmailError,
     required this.activeProjectId,
     required this.controller,
     required this.onEnvironmentChanged,
-    required this.onAddAdmin,
-    required this.onRemoveAdmin,
+    required this.onAddDeveloper,
+    required this.onAddViewer,
+    required this.onRemoveDeveloper,
+    required this.onRemoveViewer,
     required this.onValidate,
     required this.onSave,
     required this.currentDraft,
@@ -504,15 +570,20 @@ class _ProjectEditorPane extends StatelessWidget {
   final TextEditingController androidClientIdController;
   final TextEditingController iosClientIdController;
   final TextEditingController iosBundleIdController;
-  final TextEditingController adminEmailController;
+  final TextEditingController developerEmailController;
+  final TextEditingController viewerEmailController;
   final ProjectEnvironment environment;
-  final List<String> adminEmails;
-  final String? adminEmailError;
+  final List<String> developerEmails;
+  final List<String> viewerEmails;
+  final String? developerEmailError;
+  final String? viewerEmailError;
   final String? activeProjectId;
   final ProjectController controller;
   final ValueChanged<ProjectEnvironment> onEnvironmentChanged;
-  final VoidCallback onAddAdmin;
-  final ValueChanged<String> onRemoveAdmin;
+  final VoidCallback onAddDeveloper;
+  final VoidCallback onAddViewer;
+  final ValueChanged<String> onRemoveDeveloper;
+  final ValueChanged<String> onRemoveViewer;
   final Future<void> Function() onValidate;
   final Future<void> Function() onSave;
   final ProjectDraft currentDraft;
@@ -752,55 +823,45 @@ class _ProjectEditorPane extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         ConsoleFormSection(
-          title: 'Admin access',
+          title: 'Project access',
           description:
-              'Only these normalized email addresses will be scoped to this project. Duplicate or malformed emails are rejected before save.',
+              'Assign project-scoped developers and viewers explicitly. Duplicate or malformed emails are rejected before save, and the same email cannot hold both roles for one project.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: adminEmailController,
-                      decoration: InputDecoration(
-                        labelText: 'Admin email',
-                        helperText: 'Leave empty for a developer-only project.',
-                        errorText: adminEmailError,
-                      ),
-                      onSubmitted: (_) => onAddAdmin(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: onAddAdmin,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add'),
-                    ),
-                  ),
-                ],
+              _AccessRoleEditor(
+                title: 'Developers',
+                description:
+                    'Project-scoped developers can work with editable project data when those flows are introduced.',
+                controller: developerEmailController,
+                labelText: 'Developer email',
+                helperText:
+                    'Leave empty when only the superuser should have write-level access.',
+                errorText: developerEmailError,
+                emails: developerEmails,
+                emptyMessage:
+                    'No project-scoped developers assigned yet. The superuser still keeps full access.',
+                onSubmitted: onAddDeveloper,
+                onAdd: onAddDeveloper,
+                onRemove: onRemoveDeveloper,
               ),
               const SizedBox(height: 16),
-              if (adminEmails.isEmpty)
-                const Text(
-                  'No project admins assigned yet. Developer access still applies.',
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: adminEmails
-                      .map(
-                        (String email) => InputChip(
-                          label: Text(email),
-                          onDeleted: () => onRemoveAdmin(email),
-                        ),
-                      )
-                      .toList(),
-                ),
+              _AccessRoleEditor(
+                title: 'Viewers',
+                description:
+                    'Viewers can inspect assigned projects but stay read-only.',
+                controller: viewerEmailController,
+                labelText: 'Viewer email',
+                helperText:
+                    'Use this for stakeholders who need project visibility without edit rights.',
+                errorText: viewerEmailError,
+                emails: viewerEmails,
+                emptyMessage:
+                    'No viewers assigned yet. Add them only when a stakeholder needs read-only access.',
+                onSubmitted: onAddViewer,
+                onAdd: onAddViewer,
+                onRemove: onRemoveViewer,
+              ),
             ],
           ),
         ),
@@ -826,10 +887,11 @@ class _ProjectEditorPane extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _SummaryRow(
-                label: 'Admin access',
-                value: adminEmails.isEmpty
-                    ? 'Developer only'
-                    : '${adminEmails.length} assigned email${adminEmails.length == 1 ? '' : 's'}',
+                label: 'Scoped access',
+                value: _roleSummary(
+                  developerEmails: developerEmails,
+                  viewerEmails: viewerEmails,
+                ),
               ),
               const SizedBox(height: 12),
               _SummaryRow(
@@ -905,7 +967,7 @@ class _ProjectReadOnlyPane extends StatelessWidget {
       return ConsoleSurface(
         title: 'Project details',
         description:
-            'Project-admin accounts can inspect only their assigned projects.',
+            'Project-scoped developer and viewer accounts can inspect only their assigned projects.',
         child: SizedBox(
           height: 280,
           child: ConsoleStateView.noAccess(
@@ -925,7 +987,7 @@ class _ProjectReadOnlyPane extends StatelessWidget {
         ConsoleSurface(
           title: 'Project details',
           description:
-              'Configuration is visible here for auditability, but only developer sessions can modify the registry and admin allowlists.',
+              'Configuration is visible here for auditability, but only the superuser can modify the registry and access assignments.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -939,10 +1001,21 @@ class _ProjectReadOnlyPane extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _SummaryRow(
-                label: 'Admin access',
-                value: selectedProject.adminEmails.isEmpty
-                    ? 'Developer only'
-                    : selectedProject.adminEmails.join(', '),
+                label: 'Scoped access',
+                value: _roleSummary(
+                  developerEmails: selectedProject.developerEmails,
+                  viewerEmails: selectedProject.viewerEmails,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _SummaryRow(
+                label: 'Developer emails',
+                value: _joinedEmails(selectedProject.developerEmails),
+              ),
+              const SizedBox(height: 12),
+              _SummaryRow(
+                label: 'Viewer emails',
+                value: _joinedEmails(selectedProject.viewerEmails),
               ),
               const SizedBox(height: 12),
               _SummaryRow(
@@ -962,7 +1035,7 @@ class _ProjectReadOnlyPane extends StatelessWidget {
         ConsoleSurface(
           title: 'Firebase connection summary',
           description:
-              'These values are shown for transparency so project admins can confirm the expected monitored project.',
+              'These values are shown for transparency so project-scoped users can confirm the expected monitored project.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -1112,7 +1185,9 @@ class _ProjectRow extends StatelessWidget {
   }
 
   _ChipTone _chipToneForScope(ConsoleProject project) {
-    return project.adminEmails.isEmpty ? _ChipTone.warning : _ChipTone.standard;
+    return project.developerEmails.isEmpty && project.viewerEmails.isEmpty
+        ? _ChipTone.warning
+        : _ChipTone.standard;
   }
 
   _ChipTone _chipToneForConnection(ProjectConnectionStatus status) {
@@ -1261,7 +1336,7 @@ class _ReadOnlyGuardrailBanner extends StatelessWidget {
                 Text(
                   canManageProjects
                       ? 'Project setup writes only to the console-owned registry and access index. Monitored-project telemetry, cases, screenshots, and snapshots stay strictly read-only.'
-                      : 'This workspace is read-only for project-admin sessions. Only developer sessions can change the console registry or admin allowlists.',
+                      : 'This workspace is read-only for project-scoped sessions. Only the superuser can change the console registry or project access assignments.',
                 ),
               ],
             ),
@@ -1317,6 +1392,98 @@ class _ValidationBanner extends StatelessWidget {
           Expanded(child: Text(message)),
         ],
       ),
+    );
+  }
+}
+
+class _AccessRoleEditor extends StatelessWidget {
+  const _AccessRoleEditor({
+    required this.title,
+    required this.description,
+    required this.controller,
+    required this.labelText,
+    required this.helperText,
+    required this.errorText,
+    required this.emails,
+    required this.emptyMessage,
+    required this.onSubmitted,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final String title;
+  final String description;
+  final TextEditingController controller;
+  final String labelText;
+  final String helperText;
+  final String? errorText;
+  final List<String> emails;
+  final String emptyMessage;
+  final VoidCallback onSubmitted;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  labelText: labelText,
+                  helperText: helperText,
+                  errorText: errorText,
+                ),
+                onSubmitted: (_) => onSubmitted(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (emails.isEmpty)
+          Text(emptyMessage)
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: emails
+                .map(
+                  (String email) => InputChip(
+                    label: Text(email),
+                    onDeleted: () => onRemove(email),
+                  ),
+                )
+                .toList(),
+          ),
+      ],
     );
   }
 }
@@ -1495,6 +1662,35 @@ class _FieldSpec {
 
   final String title;
   final Widget child;
+}
+
+String _roleSummary({
+  required List<String> developerEmails,
+  required List<String> viewerEmails,
+}) {
+  if (developerEmails.isEmpty && viewerEmails.isEmpty) {
+    return 'Superuser only';
+  }
+
+  final List<String> parts = <String>[];
+  if (developerEmails.isNotEmpty) {
+    parts.add(
+      '${developerEmails.length} developer${developerEmails.length == 1 ? '' : 's'}',
+    );
+  }
+  if (viewerEmails.isNotEmpty) {
+    parts.add(
+      '${viewerEmails.length} viewer${viewerEmails.length == 1 ? '' : 's'}',
+    );
+  }
+  return parts.join(' · ');
+}
+
+String _joinedEmails(List<String> emails) {
+  if (emails.isEmpty) {
+    return 'None assigned';
+  }
+  return emails.join(', ');
 }
 
 String _formatDateTime(DateTime? dateTime) {

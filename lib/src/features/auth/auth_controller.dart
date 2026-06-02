@@ -98,12 +98,12 @@ class AuthController extends ChangeNotifier {
     }
 
     if (_isSuperuser(identity.claims) ||
-        isBootstrapDeveloperEmail(normalizedEmail)) {
+        isBootstrapSuperuserEmail(normalizedEmail)) {
       _setSession(
         AuthSession(
           stage: AuthStage.authenticated,
           email: normalizedEmail,
-          role: AuthRole.developer,
+          role: AuthRole.superuser,
           isActionInProgress: false,
         ),
       );
@@ -114,14 +114,13 @@ class AuthController extends ChangeNotifier {
       normalizedEmail,
     );
 
-    if (access.projectIds.isEmpty) {
+    if (access.projectRoles.isEmpty) {
       _setSession(
         AuthSession(
           stage: AuthStage.unauthorized,
           email: normalizedEmail,
-          role: AuthRole.projectAdmin,
           message:
-              'Your account is signed in but is not assigned to any projects.',
+              'Your account is signed in but is not assigned to any developer or viewer project scope.',
         ),
       );
       return;
@@ -131,8 +130,9 @@ class AuthController extends ChangeNotifier {
       AuthSession(
         stage: AuthStage.authenticated,
         email: normalizedEmail,
-        role: AuthRole.projectAdmin,
+        role: _roleForProjectAccess(access),
         allowedProjectIds: access.projectIds,
+        projectRoles: access.projectRoles,
       ),
     );
   }
@@ -191,6 +191,13 @@ class AuthController extends ChangeNotifier {
         'Signed in successfully, but the console could not load your access scope from Firestore.',
       _ => 'Authentication failed.',
     };
+  }
+
+  AuthRole _roleForProjectAccess(UserProjectAccess access) {
+    final bool hasDeveloperScope = access.projectRoles.values.any(
+      (ProjectAccessRole role) => role == ProjectAccessRole.developer,
+    );
+    return hasDeveloperScope ? AuthRole.developer : AuthRole.viewer;
   }
 
   bool _isSuperuser(Map<String, Object?> claims) {

@@ -131,7 +131,8 @@ class FirestoreProjectRepository implements ProjectRepository {
       createdBy: existingProject?.createdBy ?? actorEmail,
       updatedAt: now,
       updatedBy: actorEmail,
-      adminEmails: normalizedAdminEmails(project.adminEmails),
+      developerEmails: normalizedRoleEmails(project.developerEmails),
+      viewerEmails: normalizedRoleEmails(project.viewerEmails),
     );
 
     final List<ConsoleProject> currentProjects = await listProjects();
@@ -142,10 +143,12 @@ class FirestoreProjectRepository implements ProjectRepository {
     ];
 
     final Set<String> impactedEmails = <String>{
-      ...?existingProject?.adminEmails,
-      ...normalizedProject.adminEmails,
+      ...?existingProject?.developerEmails,
+      ...?existingProject?.viewerEmails,
+      ...normalizedProject.developerEmails,
+      ...normalizedProject.viewerEmails,
     };
-    final Map<String, Set<String>> nextAccessMap = _buildAccessMap(
+    final Map<String, _ProjectAccessIndex> nextAccessMap = _buildAccessMap(
       nextProjects,
     );
 
@@ -153,10 +156,13 @@ class FirestoreProjectRepository implements ProjectRepository {
     batch.set(projectDocument, _projectToMap(normalizedProject));
 
     for (final String email in impactedEmails) {
+      final _ProjectAccessIndex accessIndex =
+          nextAccessMap[email] ?? const _ProjectAccessIndex.empty();
       batch.set(_accessCollection.doc(email), <String, Object?>{
         'email': email,
-        'projectIds': (nextAccessMap[email] ?? const <String>{}).toList()
-          ..sort(),
+        'developerProjectIds': accessIndex.sortedDeveloperProjectIds,
+        'viewerProjectIds': accessIndex.sortedViewerProjectIds,
+        'projectIds': accessIndex.sortedProjectIds,
         'updatedAt': Timestamp.fromDate(now),
         'updatedBy': actorEmail,
       }, SetOptions(merge: true));
@@ -183,7 +189,8 @@ class FirestoreProjectRepository implements ProjectRepository {
         'iosClientId': project.firebaseConfig.iosClientId,
         'iosBundleId': project.firebaseConfig.iosBundleId,
       },
-      'adminEmails': project.adminEmails,
+      'developerEmails': project.developerEmails,
+      'viewerEmails': project.viewerEmails,
       'isReadOnlyConsole': project.isReadOnlyConsole,
       'connection': <String, Object?>{
         'status': project.connectionState.status.name,
@@ -235,11 +242,12 @@ class FirestoreProjectRepository implements ProjectRepository {
         iosClientId: firebase['iosClientId'] as String?,
         iosBundleId: firebase['iosBundleId'] as String?,
       ),
-      adminEmails: normalizedAdminEmails(
-        (data['adminEmails'] as List<Object?>? ?? const <Object?>[])
+      developerEmails: normalizedRoleEmails(
+        (data['developerEmails'] as List<Object?>? ?? const <Object?>[])
             .whereType<String>()
             .toList(),
       ),
+      viewerEmails: normalizedRoleEmails(_readViewerEmails(data)),
       isReadOnlyConsole: data['isReadOnlyConsole'] as bool? ?? true,
       connectionState: ProjectConnectionState(
         status: _readConnectionStatus(connection['status'] as String?),
@@ -276,11 +284,38 @@ class FirestoreProjectRepository implements ProjectRepository {
     );
   }
 
-  Map<String, Set<String>> _buildAccessMap(List<ConsoleProject> projects) {
-    final Map<String, Set<String>> accessMap = <String, Set<String>>{};
+  List<String> _readViewerEmails(Map<String, dynamic> data) {
+    final List<String> viewerEmails =
+        (data['viewerEmails'] as List<Object?>? ?? const <Object?>[])
+            .whereType<String>()
+            .toList();
+    if (viewerEmails.isNotEmpty) {
+      return viewerEmails;
+    }
+    return (data['adminEmails'] as List<Object?>? ?? const <Object?>[])
+        .whereType<String>()
+        .toList();
+  }
+
+  Map<String, _ProjectAccessIndex> _buildAccessMap(
+    List<ConsoleProject> projects,
+  ) {
+    final Map<String, _ProjectAccessIndex> accessMap =
+        <String, _ProjectAccessIndex>{};
     for (final ConsoleProject project in projects) {
-      for (final String email in project.adminEmails) {
-        accessMap.putIfAbsent(email, () => <String>{}).add(project.id);
+      for (final String email in project.viewerEmails) {
+        accessMap
+            .putIfAbsent(email, _ProjectAccessIndex.new)
+            .viewerProjectIds
+            .add(project.id);
+      }
+      for (final String email in project.developerEmails) {
+        final _ProjectAccessIndex accessIndex = accessMap.putIfAbsent(
+          email,
+          _ProjectAccessIndex.new,
+        );
+        accessIndex.developerProjectIds.add(project.id);
+        accessIndex.viewerProjectIds.remove(project.id);
       }
     }
     return accessMap;
@@ -323,5 +358,33 @@ class FirestoreProjectRepository implements ProjectRepository {
     ) {
       return _projectFromDocument(document.id, document.data());
     }).toList();
+  }
+}
+
+class _ProjectAccessIndex {
+  _ProjectAccessIndex({
+    Set<String>? developerProjectIds,
+    Set<String>? viewerProjectIds,
+  }) : developerProjectIds = developerProjectIds ?? <String>{},
+       viewerProjectIds = viewerProjectIds ?? <String>{};
+
+  const _ProjectAccessIndex.empty()
+    : developerProjectIds = const <String>{},
+      viewerProjectIds = const <String>{};
+
+  final Set<String> developerProjectIds;
+  final Set<String> viewerProjectIds;
+
+  List<String> get sortedDeveloperProjectIds =>
+      developerProjectIds.toList()..sort();
+
+  List<String> get sortedViewerProjectIds => viewerProjectIds.toList()..sort();
+
+  List<String> get sortedProjectIds {
+    final List<String> projectIds = <String>{
+      ...developerProjectIds,
+      ...viewerProjectIds,
+    }.toList()..sort();
+    return projectIds;
   }
 }

@@ -13,120 +13,135 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('OverviewController', () {
-    test('developer sessions aggregate all visible projects by default', () async {
-      final AuthController authController = AuthController(
-        authGateway: InMemoryAuthGateway(
-          initialIdentity: const AuthIdentity(
-            uid: 'developer-1',
-            email: 'dev@example.com',
-            claims: <String, Object?>{'arm_console_superuser': true},
+    test(
+      'superuser sessions aggregate all visible projects by default',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'developer-1',
+              email: 'dev@example.com',
+              claims: <String, Object?>{'arm_console_superuser': true},
+            ),
+            allowInteractiveSignIn: false,
           ),
-          allowInteractiveSignIn: false,
-        ),
-        accessRepository: const InMemoryAccessRepository(),
-      );
-      final ProjectController projectController = _buildProjectController(
-        authController,
-      );
-      final OverviewController overviewController = OverviewController(
-        projectController: projectController,
-        repository: const InMemoryOverviewRepository(),
-      );
-      addTearDown(authController.dispose);
-      addTearDown(projectController.dispose);
-      addTearDown(overviewController.dispose);
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        final ProjectController projectController = _buildProjectController(
+          authController,
+        );
+        final OverviewController overviewController = OverviewController(
+          projectController: projectController,
+          repository: const InMemoryOverviewRepository(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
+        addTearDown(overviewController.dispose);
 
-      await authController.start();
-      projectController.start();
-      overviewController.start();
-      await _settleOverview();
+        await authController.start();
+        projectController.start();
+        overviewController.start();
+        await _settleOverview();
 
-      expect(overviewController.query.scope.isAllProjects, isTrue);
-      expect(overviewController.snapshot?.counts.criticalIssues, 6);
-      expect(overviewController.snapshot?.counts.openCases, 19);
-    });
+        expect(overviewController.query.scope.isAllProjects, isTrue);
+        expect(overviewController.snapshot?.counts.criticalIssues, 6);
+        expect(overviewController.snapshot?.counts.openCases, 19);
+      },
+    );
 
-    test('project-admin sessions stay locked to the selected project scope', () async {
-      final AuthController authController = AuthController(
-        authGateway: InMemoryAuthGateway(
-          initialIdentity: const AuthIdentity(
-            uid: 'admin-1',
-            email: 'ops@example.com',
-            claims: <String, Object?>{},
+    test(
+      'project-scoped viewer sessions stay locked to the selected project scope',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'admin-1',
+              email: 'ops@example.com',
+              claims: <String, Object?>{},
+            ),
+            allowInteractiveSignIn: false,
           ),
-          allowInteractiveSignIn: false,
-        ),
-        accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform'},
-          },
-        ),
-      );
-      final ProjectController projectController = _buildProjectController(
-        authController,
-      );
-      final OverviewController overviewController = OverviewController(
-        projectController: projectController,
-        repository: const InMemoryOverviewRepository(),
-      );
-      addTearDown(authController.dispose);
-      addTearDown(projectController.dispose);
-      addTearDown(overviewController.dispose);
-
-      await authController.start();
-      projectController.start();
-      overviewController.start();
-      await _settleOverview();
-
-      expect(overviewController.query.scope.isAllProjects, isFalse);
-      expect(overviewController.query.scope.projectId, 'core-platform');
-      expect(overviewController.snapshot?.counts.criticalIssues, 4);
-      expect(
-        overviewController.scopeDescription,
-        'Project-scoped view (admin)',
-      );
-    });
-
-    test('date and severity filters refresh the snapshot deterministically', () async {
-      final AuthController authController = AuthController(
-        authGateway: InMemoryAuthGateway(
-          initialIdentity: const AuthIdentity(
-            uid: 'developer-2',
-            email: 'dev@example.com',
-            claims: <String, Object?>{'arm_console_superuser': true},
+          accessRepository: const InMemoryAccessRepository(
+            projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+              'ops@example.com': <String, ProjectAccessRole>{
+                'core-platform': ProjectAccessRole.viewer,
+              },
+            },
           ),
-          allowInteractiveSignIn: false,
-        ),
-        accessRepository: const InMemoryAccessRepository(),
-      );
-      final ProjectController projectController = _buildProjectController(
-        authController,
-      );
-      final OverviewController overviewController = OverviewController(
-        projectController: projectController,
-        repository: const InMemoryOverviewRepository(),
-      );
-      addTearDown(authController.dispose);
-      addTearDown(projectController.dispose);
-      addTearDown(overviewController.dispose);
+        );
+        final ProjectController projectController = _buildProjectController(
+          authController,
+        );
+        final OverviewController overviewController = OverviewController(
+          projectController: projectController,
+          repository: const InMemoryOverviewRepository(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
+        addTearDown(overviewController.dispose);
 
-      await authController.start();
-      projectController.start();
-      overviewController.start();
-      await _settleOverview();
+        await authController.start();
+        projectController.start();
+        overviewController.start();
+        await _settleOverview();
 
-      overviewController.setDateRange(OverviewDateRange.last7Days);
-      await _settleOverview();
-      expect(overviewController.snapshot?.counts.criticalIssues, 18);
+        expect(overviewController.query.scope.isAllProjects, isFalse);
+        expect(overviewController.query.scope.projectId, 'core-platform');
+        expect(overviewController.snapshot?.counts.criticalIssues, 4);
+        expect(
+          overviewController.scopeDescription,
+          'Project-scoped view (viewer)',
+        );
+      },
+    );
 
-      overviewController.setSeverityFilter(OverviewSeverityFilter.criticalOnly);
-      await _settleOverview();
-      expect(
-        overviewController.snapshot?.urgentItems
-            .every((OverviewQueueItem item) => item.severity == OverviewSeverity.critical),
-        isTrue,
-      );
-    });
+    test(
+      'date and severity filters refresh the snapshot deterministically',
+      () async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'developer-2',
+              email: 'dev@example.com',
+              claims: <String, Object?>{'arm_console_superuser': true},
+            ),
+            allowInteractiveSignIn: false,
+          ),
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        final ProjectController projectController = _buildProjectController(
+          authController,
+        );
+        final OverviewController overviewController = OverviewController(
+          projectController: projectController,
+          repository: const InMemoryOverviewRepository(),
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
+        addTearDown(overviewController.dispose);
+
+        await authController.start();
+        projectController.start();
+        overviewController.start();
+        await _settleOverview();
+
+        overviewController.setDateRange(OverviewDateRange.last7Days);
+        await _settleOverview();
+        expect(overviewController.snapshot?.counts.criticalIssues, 18);
+
+        overviewController.setSeverityFilter(
+          OverviewSeverityFilter.criticalOnly,
+        );
+        await _settleOverview();
+        expect(
+          overviewController.snapshot?.urgentItems.every(
+            (OverviewQueueItem item) =>
+                item.severity == OverviewSeverity.critical,
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }
 
@@ -150,7 +165,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'core-platform-prod',
           ),
-          adminEmails: <String>['ops@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -164,7 +180,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'customer-portal-prod',
           ),
-          adminEmails: <String>['portal-admin@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['portal-admin@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),

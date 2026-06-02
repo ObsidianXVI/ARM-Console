@@ -37,7 +37,7 @@ class SignInPage extends StatelessWidget {
         final bool isBusy = session.isActionInProgress;
         final bool canInteractiveSignIn = authController.canInteractiveSignIn;
         final String defaultMessage = canInteractiveSignIn
-            ? 'Authentication uses Firebase Auth. Developer accounts use custom claims while project-admin scope is loaded from the console access repository.'
+            ? 'Authentication uses Firebase Auth. The superuser account is granted through custom claims, while project-scoped developer and viewer roles are loaded from the console access repository.'
             : (authController.signInUnavailableReason ??
                   'Sign-in is unavailable because the console Firebase configuration is incomplete.');
 
@@ -124,7 +124,7 @@ class UnauthorizedPage extends StatelessWidget {
                 title: 'Unauthorized account',
                 message:
                     session.message ??
-                    'Your email is not mapped to any admin project scope in '
+                    'Your email is not mapped to any developer or viewer project scope in '
                         'the console access repository.',
                 actionLabel: 'Sign out',
                 onAction: () {

@@ -101,7 +101,8 @@ const consoleProjects = Object.entries(projectEntries).map(([name, config]) => (
     iosClientId: config.iosClientId || null,
     iosBundleId: config.iosBundleId || null,
   },
-  adminEmails: [bootstrapEmail],
+  developerEmails: [bootstrapEmail],
+  viewerEmails: [],
   isReadOnlyConsole: true,
   connection: {
     status: "unknown",
@@ -199,6 +200,8 @@ function htmlDocument(data) {
           }
           batch.set(doc(db, 'console_access', email), {
             email,
+            developerProjectIds: payload.accessProjectIds,
+            viewerProjectIds: [],
             projectIds: payload.accessProjectIds,
             updatedAt: serverTimestamp(),
             updatedBy: email,

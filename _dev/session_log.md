@@ -206,3 +206,18 @@
 - M _dev/test_status.md
 - A tool/set_console_claims.cjs
 - A tool/set_console_claims.sh
+02/06/26 19:19 [FEAT] (pending) `dev-pro-large` Expanded the console access model from the old developer/project-admin split into an explicit three-role system with one global superuser and project-scoped developer/viewer assignments: auth sessions, Firestore access documents, rules, registry persistence, bootstrap tooling, and the Projects UI now all understand the new role shape, legacy access docs still fall back safely, and the repo was revalidated with MCP analysis plus the full Flutter test suite.
+- M CURRENT_RELEASE.md
+- M CURRENT_TASK.md
+- M DECISIONS.md
+- M README.md
+- M firestore.rules
+- M lib/src/features/auth/auth_controller.dart
+- M lib/src/features/auth/data/access_repository.dart
+- M lib/src/features/auth/data/firestore_access_repository.dart
+- M lib/src/features/auth/domain/auth_models.dart
+- M lib/src/features/projects/data/firestore_project_repository.dart
+- M lib/src/features/projects/domain/project_models.dart
+- M lib/src/features/projects/project_controller.dart
+- M lib/src/features/projects/projects_page.dart
+- M tool/bootstrap_console_firestore.mjs

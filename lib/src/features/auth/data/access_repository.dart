@@ -6,18 +6,19 @@ abstract interface class AccessRepository {
 
 class InMemoryAccessRepository implements AccessRepository {
   const InMemoryAccessRepository({
-    this.projectScopesByEmail = const <String, Set<String>>{},
+    this.projectRolesByEmail = const <String, Map<String, ProjectAccessRole>>{},
   });
 
-  final Map<String, Set<String>> projectScopesByEmail;
+  final Map<String, Map<String, ProjectAccessRole>> projectRolesByEmail;
 
   @override
   Future<UserProjectAccess> getAccessForEmail(String email) async {
     final String normalizedEmail = normalizeEmail(email);
     return UserProjectAccess(
       email: normalizedEmail,
-      projectIds: Set<String>.from(
-        projectScopesByEmail[normalizedEmail] ?? const <String>{},
+      projectRoles: Map<String, ProjectAccessRole>.from(
+        projectRolesByEmail[normalizedEmail] ??
+            const <String, ProjectAccessRole>{},
       ),
     );
   }

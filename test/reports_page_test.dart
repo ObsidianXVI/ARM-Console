@@ -64,7 +64,7 @@ void main() {
       expect(find.text('Selected issue'), findsOneWidget);
     });
 
-    testWidgets('invalid report scope shows no-access state for admins', (
+    testWidgets('invalid report scope shows no-access state for viewers', (
       WidgetTester tester,
     ) async {
       await _setSurfaceSize(tester, const Size(1440, 1100));
@@ -79,8 +79,10 @@ void main() {
           allowInteractiveSignIn: false,
         ),
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'ops@example.com': <String, ProjectAccessRole>{
+              'core-platform': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -103,7 +105,9 @@ void main() {
       );
     });
 
-    testWidgets('remains usable on narrow layouts', (WidgetTester tester) async {
+    testWidgets('remains usable on narrow layouts', (
+      WidgetTester tester,
+    ) async {
       await _setSurfaceSize(tester, const Size(430, 900));
 
       final AuthController authController = _developerAuthController();
@@ -155,7 +159,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'core-platform-prod',
           ),
-          adminEmails: <String>['ops@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -169,7 +174,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'customer-portal-prod',
           ),
-          adminEmails: <String>['portal-admin@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['portal-admin@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -183,7 +189,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'qa-sandbox',
           ),
-          adminEmails: <String>['qa@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['qa@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),

@@ -13,48 +13,57 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('OverviewDashboardPage', () {
-    testWidgets('developer view shows cross-project summary and urgent queues', (
-      WidgetTester tester,
-    ) async {
-      final AuthController authController = AuthController(
-        authGateway: InMemoryAuthGateway(
-          initialIdentity: const AuthIdentity(
-            uid: 'developer-1',
-            email: 'dev@example.com',
-            claims: <String, Object?>{'arm_console_superuser': true},
+    testWidgets(
+      'superuser view shows cross-project summary and urgent queues',
+      (WidgetTester tester) async {
+        final AuthController authController = AuthController(
+          authGateway: InMemoryAuthGateway(
+            initialIdentity: const AuthIdentity(
+              uid: 'developer-1',
+              email: 'dev@example.com',
+              claims: <String, Object?>{'arm_console_superuser': true},
+            ),
+            allowInteractiveSignIn: false,
           ),
-          allowInteractiveSignIn: false,
-        ),
-        accessRepository: const InMemoryAccessRepository(),
-      );
-      final ProjectController projectController = _buildProjectController(
-        authController,
-      );
-      addTearDown(authController.dispose);
-      addTearDown(projectController.dispose);
+          accessRepository: const InMemoryAccessRepository(),
+        );
+        final ProjectController projectController = _buildProjectController(
+          authController,
+        );
+        addTearDown(authController.dispose);
+        addTearDown(projectController.dispose);
 
-      await authController.start();
-      projectController.start();
+        await authController.start();
+        projectController.start();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: OverviewDashboardPage(
-              projectController: projectController,
-              repository: const InMemoryOverviewRepository(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: OverviewDashboardPage(
+                projectController: projectController,
+                repository: const InMemoryOverviewRepository(),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Cross-project view (developer)'), findsOneWidget);
-      expect(find.text('Critical issues'), findsOneWidget);
-      expect(find.text('Repeated save failures in Core platform'), findsOneWidget);
-      expect(find.text('Session expiry loop in Customer portal'), findsOneWidget);
-    });
+        expect(find.text('Cross-project view (superuser)'), findsOneWidget);
+        expect(find.text('Critical issues'), findsOneWidget);
+        expect(
+          find.text('Repeated save failures in Core platform'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Session expiry loop in Customer portal'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('admin view stays project-scoped', (WidgetTester tester) async {
+    testWidgets('viewer view stays project-scoped', (
+      WidgetTester tester,
+    ) async {
       final AuthController authController = AuthController(
         authGateway: InMemoryAuthGateway(
           initialIdentity: const AuthIdentity(
@@ -65,8 +74,10 @@ void main() {
           allowInteractiveSignIn: false,
         ),
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'ops@example.com': <String, ProjectAccessRole>{
+              'core-platform': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -91,7 +102,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Project-scoped view (admin)'), findsOneWidget);
+      expect(find.text('Project-scoped view (viewer)'), findsOneWidget);
       expect(find.text('Core platform · Production'), findsOneWidget);
       expect(find.text('Session expiry loop in Customer portal'), findsNothing);
     });
@@ -113,7 +124,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'core-platform-prod',
           ),
-          adminEmails: <String>['ops@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -127,7 +139,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'customer-portal-prod',
           ),
-          adminEmails: <String>['portal-admin@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['portal-admin@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),

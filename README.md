@@ -16,16 +16,16 @@ ARM Tooling is a feature that I use for deployed web apps, to allow telemetry co
 
 ## The ARM Console for Admin/Dev Use
 
-The ARM console will provide a UI for the dev (myself) as well as specific project admins to log in and view:
+The ARM console will provide a UI for the superuser (myself), project-scoped developers, and project-scoped viewers to log in and view:
 - logged cases
 - reports/dashboards/metrics
 - snapshots/screenshots and supporting data for logged cases
 
-It will not modify monitored project telemetry or evidence data. However, the console now maintains its own Firebase Auth and Firestore setup for console-specific data such as project registry records and admin access scopes. Every monitored project still stores its own ARM data in its own Firestore collections (see the package docs for collection and data shapes).
+It will not modify monitored project telemetry or evidence data. However, the console now maintains its own Firebase Auth and Firestore setup for console-specific data such as project registry records and scoped role assignments. Every monitored project still stores its own ARM data in its own Firestore collections (see the package docs for collection and data shapes).
 
 The app will allow me to add projects:
 - each project configuration that I input will have the Firebase creds to access and pull ARM data from that project's Firestore/Storage
-- i can configure the admin email accounts for each project. only these emails will be allowed login/sign up to ARM Console (whose auth is managed via Firebase Auth). Admins can only view their own projects. I (dev) can access all projects and data.
+- I can configure project-scoped developer and viewer email accounts for each project. Developers are intended for editable project data flows, viewers are read-only, and only the single superuser account can access every project and manage the console registry itself.
 
 Ensure I have a bird's eye view when needed (not just meaningless metrics) to keep urgent information topmost, but also can dive into specific object data.
 
@@ -70,7 +70,7 @@ When you want to iterate on the shell and page UI without wiring live Firebase f
 
 - `--dart-define=ARM_CONSOLE_ENABLE_LOCAL_DEV_SESSION=true`
 
-That enables a developer-scoped in-memory session and seeds a few local projects so the routed shell, switcher, and project directory can be previewed immediately.
+That enables a superuser-scoped in-memory session and seeds a few local projects so the routed shell, switcher, and project directory can be previewed immediately.
 
 ## Project Registry Setup
 
@@ -83,12 +83,13 @@ Feature 1.3 stores console-owned configuration in Firestore so monitored project
   - `name`
   - `environment`
   - `firebase` client config fields used for monitored-project bootstrap
-  - `adminEmails`
+  - `developerEmails`
+  - `viewerEmails`
   - `createdAt`, `updatedAt`, `createdBy`, `updatedBy`
   - `isReadOnlyConsole`
   - `connection` validation summary fields
 - Project ids are slug-style, lowercase, and hyphenated.
-- Saving a project also updates the affected `console_access/{normalizedEmail}` documents so admin scopes stay in sync with the registry.
+- Saving a project also updates the affected `console_access/{normalizedEmail}` documents so scoped role assignments stay in sync with the registry.
 
 ### Current validation behavior
 
@@ -100,27 +101,27 @@ Feature 1.3 stores console-owned configuration in Firestore so monitored project
 ### Current access model
 
 - Google Sign-In is the initial provider for console access.
-- Developer superuser access is granted by a Firebase Auth custom claim. The current client implementation treats any of `arm_console_superuser`, `armConsoleSuperuser`, or `superuser` as the developer flag when truthy.
-- Project-admin scope is read from the console Firestore collection `console_access`.
-- The current document shape is keyed by normalized email and expects a `projectIds` or `projects` array of project ids.
-- Project-admin Firestore reads should stay scoped to those `projectIds`; the repository now queries only the assigned document ids so strict document-level rules can remain enabled.
+- Superuser access is granted by a Firebase Auth custom claim. The current client implementation treats any of `arm_console_superuser`, `armConsoleSuperuser`, or `superuser` as the superuser flag when truthy.
+- Project-scoped developer and viewer roles are read from the console Firestore collection `console_access`.
+- The canonical document shape is keyed by normalized email and stores `developerProjectIds`, `viewerProjectIds`, and union `projectIds`. Legacy `projectIds` or `projects` arrays are still read as viewer fallback.
+- Project-scoped Firestore reads stay limited to those assigned project ids; only the superuser gets global cross-project scope and registry writes.
 
 ## Firestore Rules And Bootstrap
 
 - The repo now includes `firestore.rules` and `firebase.json` points the Firebase CLI at that ruleset.
-- Rules currently support one bootstrap owner email, `obsidian.infinitum@gmail.com`, in addition to the existing custom-claim developer path. That bootstrap owner must still have a verified Google account.
+- Rules currently support one bootstrap superuser email, `obsidian.infinitum@gmail.com`, in addition to the existing custom-claim path. That bootstrap owner must still have a verified Google account.
 - Use the helper below to seed `console_projects` and the matching `console_access/{email}` doc from the local `projects.json` file without copying secrets into tracked files:
 
 ```bash
 node tool/bootstrap_console_firestore.mjs
 ```
 
-- The helper reads `.env` for the console Firebase client config, uses the active `gcloud` account email as the bootstrap email by default, serves a one-time local page, and writes the seeded registry docs after a Google popup sign-in.
+- The helper reads `.env` for the console Firebase client config, uses the active `gcloud` account email as the bootstrap email by default, serves a one-time local page, and writes the seeded registry plus scoped access docs after a Google popup sign-in.
 
 ## Firebase Custom Claims
 
-- The console developer role is primarily driven by Firebase Auth custom claims.
-- To grant a user the developer role, first configure Application Default Credentials:
+- The console superuser role is primarily driven by Firebase Auth custom claims.
+- To grant a user the superuser role, first configure Application Default Credentials:
 
 ```bash
 gcloud auth application-default login

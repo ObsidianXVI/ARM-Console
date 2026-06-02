@@ -195,7 +195,8 @@ class ConsoleProject {
     required this.name,
     required this.environment,
     required this.firebaseConfig,
-    required this.adminEmails,
+    required this.developerEmails,
+    required this.viewerEmails,
     required this.isReadOnlyConsole,
     required this.connectionState,
     this.description,
@@ -210,7 +211,8 @@ class ConsoleProject {
   final ProjectEnvironment environment;
   final String? description;
   final ProjectFirebaseConfig firebaseConfig;
-  final List<String> adminEmails;
+  final List<String> developerEmails;
+  final List<String> viewerEmails;
   final bool isReadOnlyConsole;
   final ProjectConnectionState connectionState;
   final DateTime? createdAt;
@@ -221,13 +223,21 @@ class ConsoleProject {
   String get environmentLabel => environment.label;
 
   String get scopeLabel {
-    if (adminEmails.isEmpty) {
-      return 'Developer only';
+    if (developerEmails.isEmpty && viewerEmails.isEmpty) {
+      return 'Superuser only';
     }
-    if (adminEmails.length == 1) {
-      return '1 admin';
+    final List<String> parts = <String>[];
+    if (developerEmails.isNotEmpty) {
+      parts.add(
+        '${developerEmails.length} developer${developerEmails.length == 1 ? '' : 's'}',
+      );
     }
-    return '${adminEmails.length} admins';
+    if (viewerEmails.isNotEmpty) {
+      parts.add(
+        '${viewerEmails.length} viewer${viewerEmails.length == 1 ? '' : 's'}',
+      );
+    }
+    return parts.join(' · ');
   }
 
   String get shellLabel => '$name · ${environment.label}';
@@ -238,7 +248,8 @@ class ConsoleProject {
     ProjectEnvironment? environment,
     String? description,
     ProjectFirebaseConfig? firebaseConfig,
-    List<String>? adminEmails,
+    List<String>? developerEmails,
+    List<String>? viewerEmails,
     bool? isReadOnlyConsole,
     ProjectConnectionState? connectionState,
     DateTime? createdAt,
@@ -252,7 +263,8 @@ class ConsoleProject {
       environment: environment ?? this.environment,
       description: description ?? this.description,
       firebaseConfig: firebaseConfig ?? this.firebaseConfig,
-      adminEmails: adminEmails ?? this.adminEmails,
+      developerEmails: developerEmails ?? this.developerEmails,
+      viewerEmails: viewerEmails ?? this.viewerEmails,
       isReadOnlyConsole: isReadOnlyConsole ?? this.isReadOnlyConsole,
       connectionState: connectionState ?? this.connectionState,
       createdAt: createdAt ?? this.createdAt,
@@ -270,7 +282,8 @@ class ProjectDraft {
     required this.environment,
     required this.description,
     required this.firebaseConfig,
-    required this.adminEmails,
+    required this.developerEmails,
+    required this.viewerEmails,
   });
 
   final String id;
@@ -278,7 +291,8 @@ class ProjectDraft {
   final ProjectEnvironment environment;
   final String description;
   final ProjectFirebaseConfig firebaseConfig;
-  final List<String> adminEmails;
+  final List<String> developerEmails;
+  final List<String> viewerEmails;
 
   factory ProjectDraft.empty() {
     return ProjectDraft(
@@ -292,7 +306,8 @@ class ProjectDraft {
         messagingSenderId: '',
         projectId: '',
       ),
-      adminEmails: const <String>[],
+      developerEmails: const <String>[],
+      viewerEmails: const <String>[],
     );
   }
 
@@ -303,7 +318,8 @@ class ProjectDraft {
       environment: project.environment,
       description: project.description ?? '',
       firebaseConfig: project.firebaseConfig,
-      adminEmails: project.adminEmails,
+      developerEmails: project.developerEmails,
+      viewerEmails: project.viewerEmails,
     );
   }
 
@@ -327,16 +343,18 @@ class ProjectDraft {
       );
     }
     final Set<String> seenEmails = <String>{};
-    for (final String email in adminEmails) {
-      final String normalizedEmail = normalizeEmail(email);
-      if (!_emailPattern.hasMatch(normalizedEmail)) {
-        errors.add('Invalid admin email: $email');
-        continue;
-      }
-      if (!seenEmails.add(normalizedEmail)) {
-        errors.add('Duplicate admin email: $normalizedEmail');
-      }
-    }
+    _validateRoleEmails(
+      label: 'developer',
+      emails: developerEmails,
+      errors: errors,
+      seenEmails: seenEmails,
+    );
+    _validateRoleEmails(
+      label: 'viewer',
+      emails: viewerEmails,
+      errors: errors,
+      seenEmails: seenEmails,
+    );
     return errors;
   }
 
@@ -357,7 +375,8 @@ class ProjectDraft {
       firebaseConfig.androidClientId?.trim(),
       firebaseConfig.iosClientId?.trim(),
       firebaseConfig.iosBundleId?.trim(),
-      ...normalizedAdminEmails(adminEmails),
+      ...normalizedRoleEmails(developerEmails),
+      ...normalizedRoleEmails(viewerEmails),
     ].join('|');
   }
 
@@ -386,7 +405,8 @@ class ProjectDraft {
         iosClientId: _optional(firebaseConfig.iosClientId),
         iosBundleId: _optional(firebaseConfig.iosBundleId),
       ),
-      adminEmails: normalizedAdminEmails(adminEmails),
+      developerEmails: normalizedRoleEmails(developerEmails),
+      viewerEmails: normalizedRoleEmails(viewerEmails),
       isReadOnlyConsole: true,
       connectionState: connectionState,
       createdAt: createdAt,
@@ -397,7 +417,25 @@ class ProjectDraft {
   }
 }
 
-List<String> normalizedAdminEmails(List<String> emails) {
+void _validateRoleEmails({
+  required String label,
+  required List<String> emails,
+  required List<String> errors,
+  required Set<String> seenEmails,
+}) {
+  for (final String email in emails) {
+    final String normalizedEmail = normalizeEmail(email);
+    if (!_emailPattern.hasMatch(normalizedEmail)) {
+      errors.add('Invalid $label email: $email');
+      continue;
+    }
+    if (!seenEmails.add(normalizedEmail)) {
+      errors.add('Duplicate access email: $normalizedEmail');
+    }
+  }
+}
+
+List<String> normalizedRoleEmails(List<String> emails) {
   final Set<String> normalized = <String>{};
   for (final String email in emails) {
     final String normalizedEmail = normalizeEmail(email);

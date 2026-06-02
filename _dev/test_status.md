@@ -45,3 +45,7 @@
   - `bash -n`: pass on 01/06/26 (`bash -n tool/set_console_claims.sh`).
   - helper usage: pass on 01/06/26 (`bash tool/set_console_claims.sh --help`).
   - `flutter analyze`: pass on 01/06/26 (`flutter analyze`, no issues).
+- Backend Enablement — Console Role Model Expansion
+  - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 02/06/26.
+  - `flutter test`: pass on 02/06/26 (`flutter test --concurrency=1`, 52 tests).
+  - `node --check`: pass on 02/06/26 (`node --check tool/bootstrap_console_firestore.mjs`).

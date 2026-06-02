@@ -25,7 +25,7 @@ void main() {
       expect(controller.session.stage, AuthStage.signedOut);
     });
 
-    test('authenticates developer users from superuser claims', () async {
+    test('authenticates superusers from custom claims', () async {
       final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
         initialIdentity: const AuthIdentity(
           uid: 'developer-uid',
@@ -43,12 +43,12 @@ void main() {
       await controller.start();
 
       expect(controller.session.stage, AuthStage.authenticated);
-      expect(controller.session.role, AuthRole.developer);
+      expect(controller.session.role, AuthRole.superuser);
       expect(controller.session.email, 'dev@example.com');
     });
 
     test(
-      'authenticates bootstrap developer email without custom claims',
+      'authenticates bootstrap superuser email without custom claims',
       () async {
         final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
           initialIdentity: const AuthIdentity(
@@ -67,12 +67,12 @@ void main() {
         await controller.start();
 
         expect(controller.session.stage, AuthStage.authenticated);
-        expect(controller.session.role, AuthRole.developer);
+        expect(controller.session.role, AuthRole.superuser);
         expect(controller.session.email, 'obsidian.infinitum@gmail.com');
       },
     );
 
-    test('authenticates admin users with scoped project access', () async {
+    test('authenticates project developers with scoped write access', () async {
       final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
         initialIdentity: const AuthIdentity(
           uid: 'admin-uid',
@@ -83,8 +83,11 @@ void main() {
       final AuthController controller = AuthController(
         authGateway: authGateway,
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'admin@example.com': <String>{'project-a', 'project-b'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'admin@example.com': <String, ProjectAccessRole>{
+              'project-a': ProjectAccessRole.developer,
+              'project-b': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -94,12 +97,56 @@ void main() {
       await controller.start();
 
       expect(controller.session.stage, AuthStage.authenticated);
-      expect(controller.session.role, AuthRole.projectAdmin);
+      expect(controller.session.role, AuthRole.developer);
       expect(
         controller.session.allowedProjectIds,
         equals(<String>{'project-a', 'project-b'}),
       );
+      expect(
+        controller.session.projectRoles,
+        equals(<String, ProjectAccessRole>{
+          'project-a': ProjectAccessRole.developer,
+          'project-b': ProjectAccessRole.viewer,
+        }),
+      );
+      expect(controller.session.canWriteProject('project-a'), isTrue);
+      expect(controller.session.canWriteProject('project-b'), isFalse);
     });
+
+    test(
+      'authenticates viewers with read-only scoped project access',
+      () async {
+        final InMemoryAuthGateway authGateway = InMemoryAuthGateway(
+          initialIdentity: const AuthIdentity(
+            uid: 'viewer-uid',
+            email: 'viewer@example.com',
+            claims: <String, Object?>{},
+          ),
+        );
+        final AuthController controller = AuthController(
+          authGateway: authGateway,
+          accessRepository: const InMemoryAccessRepository(
+            projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+              'viewer@example.com': <String, ProjectAccessRole>{
+                'project-a': ProjectAccessRole.viewer,
+              },
+            },
+          ),
+        );
+        addTearDown(authGateway.dispose);
+        addTearDown(controller.dispose);
+
+        await controller.start();
+
+        expect(controller.session.stage, AuthStage.authenticated);
+        expect(controller.session.role, AuthRole.viewer);
+        expect(
+          controller.session.allowedProjectIds,
+          equals(<String>{'project-a'}),
+        );
+        expect(controller.session.canWriteProject('project-a'), isFalse);
+      },
+    );
 
     test(
       'marks signed-in users without access mapping as unauthorized',
@@ -121,7 +168,7 @@ void main() {
         await controller.start();
 
         expect(controller.session.stage, AuthStage.unauthorized);
-        expect(controller.session.role, AuthRole.projectAdmin);
+        expect(controller.session.role, isNull);
       },
     );
 
@@ -132,8 +179,10 @@ void main() {
         final AuthController controller = AuthController(
           authGateway: authGateway,
           accessRepository: const InMemoryAccessRepository(
-            projectScopesByEmail: <String, Set<String>>{
-              'developer@local.test': <String>{'project-dev'},
+            projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+              'developer@local.test': <String, ProjectAccessRole>{
+                'project-dev': ProjectAccessRole.viewer,
+              },
             },
           ),
         );
@@ -232,7 +281,7 @@ class _ProjectAdminAuthGateway implements AuthGateway {
   @override
   Future<void> signInWithGoogle() async {
     _currentIdentity = const AuthIdentity(
-      uid: 'project-admin-user',
+      uid: 'project-viewer-user',
       email: 'admin@example.com',
       claims: <String, Object?>{},
     );

@@ -6,7 +6,9 @@ enum AuthStage {
   sessionExpired,
 }
 
-enum AuthRole { developer, projectAdmin }
+enum AuthRole { superuser, developer, viewer }
+
+enum ProjectAccessRole { developer, viewer }
 
 enum AuthFailureType { sessionExpired, cancelled, unavailable, unknown }
 
@@ -30,18 +32,23 @@ class AuthIdentity {
 }
 
 class UserProjectAccess {
-  const UserProjectAccess({required this.email, required this.projectIds});
+  const UserProjectAccess({
+    required this.email,
+    this.projectRoles = const <String, ProjectAccessRole>{},
+  });
 
   final String email;
-  final Set<String> projectIds;
+  final Map<String, ProjectAccessRole> projectRoles;
+
+  Set<String> get projectIds => projectRoles.keys.toSet();
 }
 
-const Set<String> bootstrapDeveloperEmails = <String>{
+const Set<String> bootstrapSuperuserEmails = <String>{
   'obsidian.infinitum@gmail.com',
 };
 
-bool isBootstrapDeveloperEmail(String email) {
-  return bootstrapDeveloperEmails.contains(normalizeEmail(email));
+bool isBootstrapSuperuserEmail(String email) {
+  return bootstrapSuperuserEmails.contains(normalizeEmail(email));
 }
 
 class AuthSession {
@@ -50,6 +57,7 @@ class AuthSession {
     this.email,
     this.role,
     this.allowedProjectIds = const <String>{},
+    this.projectRoles = const <String, ProjectAccessRole>{},
     this.isActionInProgress = false,
     this.message,
   });
@@ -67,17 +75,34 @@ class AuthSession {
   final String? email;
   final AuthRole? role;
   final Set<String> allowedProjectIds;
+  final Map<String, ProjectAccessRole> projectRoles;
   final bool isActionInProgress;
   final String? message;
 
   bool get isAuthenticated => stage == AuthStage.authenticated;
   bool get isUnauthorized => stage == AuthStage.unauthorized;
+  bool get isSuperuser => role == AuthRole.superuser;
+
+  bool canReadProject(String projectId) {
+    if (isSuperuser) {
+      return true;
+    }
+    return allowedProjectIds.contains(projectId);
+  }
+
+  bool canWriteProject(String projectId) {
+    if (isSuperuser) {
+      return true;
+    }
+    return projectRoles[projectId] == ProjectAccessRole.developer;
+  }
 
   AuthSession copyWith({
     AuthStage? stage,
     String? email,
     AuthRole? role,
     Set<String>? allowedProjectIds,
+    Map<String, ProjectAccessRole>? projectRoles,
     bool? isActionInProgress,
     String? message,
     bool clearMessage = false,
@@ -87,6 +112,7 @@ class AuthSession {
       email: email ?? this.email,
       role: role ?? this.role,
       allowedProjectIds: allowedProjectIds ?? this.allowedProjectIds,
+      projectRoles: projectRoles ?? this.projectRoles,
       isActionInProgress: isActionInProgress ?? this.isActionInProgress,
       message: clearMessage ? null : message ?? this.message,
     );

@@ -62,7 +62,10 @@ void main() {
       await tester.tap(find.text('Critical only').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Repeated save failures in Core platform'), findsOneWidget);
+      expect(
+        find.text('Repeated save failures in Core platform'),
+        findsOneWidget,
+      );
       expect(find.text('Session expiry loop in Customer portal'), findsNothing);
       expect(find.text('Critical only'), findsOneWidget);
     });
@@ -122,7 +125,7 @@ void main() {
       expect(find.text('auth/session-expired'), findsWidgets);
     });
 
-    testWidgets('admin deep links cannot escape the assigned project scope', (
+    testWidgets('viewer deep links cannot escape the assigned project scope', (
       WidgetTester tester,
     ) async {
       await _setSurfaceSize(tester, const Size(1440, 1100));
@@ -137,8 +140,10 @@ void main() {
           allowInteractiveSignIn: false,
         ),
         accessRepository: const InMemoryAccessRepository(
-          projectScopesByEmail: <String, Set<String>>{
-            'ops@example.com': <String>{'core-platform'},
+          projectRolesByEmail: <String, Map<String, ProjectAccessRole>>{
+            'ops@example.com': <String, ProjectAccessRole>{
+              'core-platform': ProjectAccessRole.viewer,
+            },
           },
         ),
       );
@@ -215,7 +220,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'core-platform-prod',
           ),
-          adminEmails: <String>['ops@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['ops@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -229,7 +235,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'customer-portal-prod',
           ),
-          adminEmails: <String>['portal-admin@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['portal-admin@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
@@ -243,7 +250,8 @@ ProjectController _buildProjectController(AuthController authController) {
             messagingSenderId: 'sender-id',
             projectId: 'qa-sandbox',
           ),
-          adminEmails: <String>['qa@example.com'],
+          developerEmails: <String>[],
+          viewerEmails: <String>['qa@example.com'],
           isReadOnlyConsole: true,
           connectionState: ProjectConnectionState.unknown(),
         ),
