@@ -233,3 +233,9 @@
 - M _dev/session_log.md
 - M _dev/test_status.md
 - A tool/prepare_monitored_projects.mjs
+03/06/26 18:22 [FIX] (pending) `dev-pro-large` Replaced the monitored-project provisioning helper with a pure Bash implementation so it no longer depends on Node. The new shell script keeps the same interactive flow, reads `projects.json` with an embedded awk parser, checks each target project's Firebase-side preconditions, and still asks before enabling APIs or creating Firestore/Storage resources on the user's behalf.
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- A tool/prepare_monitored_projects.sh
+- D tool/prepare_monitored_projects.mjs
