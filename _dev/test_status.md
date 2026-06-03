@@ -56,3 +56,6 @@
   - `dart format`: pass on 03/06/26 (`dart format --output=none --set-exit-if-changed tool/prepare_monitored_projects.dart`).
   - `dart analyze`: pass on 03/06/26 (`dart analyze tool/prepare_monitored_projects.dart`).
   - help path: pass on 03/06/26 (`dart tool/prepare_monitored_projects.dart --help`).
+- Ops Support — Simple Firebase Compatibility Check
+  - `bash -n`: pass on 03/06/26 (`bash -n tool/check_arm_firebase_config.sh`).
+  - help path: pass on 03/06/26 (`bash tool/check_arm_firebase_config.sh --help`).

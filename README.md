@@ -112,6 +112,16 @@ For each target project, the script:
 - checks the configured Cloud Storage bucket and offers to create it when missing
 - explains each action before it runs and asks for confirmation before any change is made
 
+### Simple compatibility check
+
+If you only want a local read-only check that you can copy into any project directory, use:
+
+```bash
+bash tool/check_arm_firebase_config.sh
+```
+
+That script only verifies the project's Firebase config values and reports whether the core ARM requirements are present. It does not enable APIs, create databases, or mutate Firebase resources.
+
 ### Optional local UI preview
 
 When you want to iterate on the shell and page UI without wiring live Firebase first, run the app with:

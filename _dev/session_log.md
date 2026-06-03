@@ -246,3 +246,8 @@
 - M _dev/test_status.md
 - A tool/prepare_monitored_projects.dart
 - D tool/prepare_monitored_projects.sh
+03/06/26 20:24 [FIX] (pending) `dev-pro-large` Added a simpler read-only ARM Firebase compatibility checker for copy-paste use inside any target project directory. The new shell script only verifies the local Firebase config values required for ARM-compatible runtime setup, warns when recommended auth/storage values are missing, and was validated with `bash -n` plus the help path.
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- A tool/check_arm_firebase_config.sh
