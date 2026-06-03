@@ -239,3 +239,10 @@
 - M _dev/test_status.md
 - A tool/prepare_monitored_projects.sh
 - D tool/prepare_monitored_projects.mjs
+03/06/26 19:11 [FIX] (pending) `dev-pro-large` Converted the monitored-project provisioning helper to Dart so the JSON parsing is now handled safely with `dart:convert` instead of shell/awk. The helper still performs the same interactive Firebase-side checks and y/n confirmations for API enablement plus missing Firestore database or Cloud Storage bucket creation, and the repo was revalidated with `dart format`, `dart analyze`, and the script help path.
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- A tool/prepare_monitored_projects.dart
+- D tool/prepare_monitored_projects.sh

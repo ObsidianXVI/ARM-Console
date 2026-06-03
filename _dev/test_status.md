@@ -53,5 +53,6 @@
   - `bash -n`: pass on 03/06/26 (`bash -n tool/flutter_with_console_env.sh && bash -n tool/deploy_firebase_hosting.sh`).
   - `flutter build web --release`: pass on 03/06/26 (`bash tool/flutter_with_console_env.sh build web --release`).
 - Ops Support — Monitored Project Provisioning Helper
-  - `bash -n`: pass on 03/06/26 (`bash -n tool/prepare_monitored_projects.sh`).
-  - help path: pass on 03/06/26 (`bash tool/prepare_monitored_projects.sh --help`).
+  - `dart format`: pass on 03/06/26 (`dart format --output=none --set-exit-if-changed tool/prepare_monitored_projects.dart`).
+  - `dart analyze`: pass on 03/06/26 (`dart analyze tool/prepare_monitored_projects.dart`).
+  - help path: pass on 03/06/26 (`dart tool/prepare_monitored_projects.dart --help`).

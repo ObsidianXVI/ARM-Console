@@ -101,7 +101,7 @@ Before testing Google sign-in on the hosted site:
 Use the interactive helper below when you are bringing a monitored Firebase project online for ARM telemetry:
 
 ```bash
-bash tool/prepare_monitored_projects.sh
+dart tool/prepare_monitored_projects.dart
 ```
 
 For each target project, the script:

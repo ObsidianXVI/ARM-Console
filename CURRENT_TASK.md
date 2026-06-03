@@ -17,6 +17,7 @@ The live console bootstrap pass was completed. Firebase sign-in, scoped Firestor
 - Refreshed the Projects UI, shell copy, overview/report scope language, and local bootstrap tooling to reflect the new role model end to end.
 - Added and updated auth, controller, and widget regressions, then validated the repo with `dart analyze` via MCP and `flutter test --concurrency=1`.
 - Added Firebase Hosting deployment support notes after task completion: release builds now have a documented helper that injects the required console Firebase web config from `.env`, and Hosting now rewrites all paths to `/index.html` so Flutter web deep links continue to work after deploy.
+- Rewrote the monitored-project provisioning helper as a Dart CLI so it parses `projects.json` safely and keeps the same interactive Firebase/API/database/bucket checks while prompting before each action.
 
 ## Remaining work this session
 - None.
