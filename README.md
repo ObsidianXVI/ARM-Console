@@ -64,6 +64,38 @@ bash tool/flutter_with_console_env.sh run -d chrome
 
 The helper only forwards the console Firebase client fields. It does not inject unrelated `.env` values.
 
+### Firebase Hosting deploy
+
+If you see `Sign-in is unavailable because Firebase credentials are not configured.`, the app was built without the required `ARM_CONSOLE_FIREBASE_*` dart-defines and fell back to the local in-memory auth gateway.
+
+For this repo, build and deploy the web app through the helper so the Firebase web config from `.env` is injected into the release build:
+
+```bash
+bash tool/deploy_firebase_hosting.sh
+```
+
+That script:
+
+- runs `flutter build web --release` with the required Firebase client values from `.env`
+- deploys the generated `build/web` bundle to Firebase Hosting with the Firebase CLI
+
+If you prefer to split the steps manually:
+
+```bash
+bash tool/flutter_with_console_env.sh build web --release
+npx -y firebase-tools@latest deploy --only hosting
+```
+
+Because the app uses path URLs on web, `firebase.json` must rewrite all routes to `index.html` for deep links and refreshes to keep working on Hosting.
+
+### Firebase Auth checks for hosted sign-in
+
+Before testing Google sign-in on the hosted site:
+
+- enable Google as a sign-in provider in Firebase Authentication
+- make sure the hosted origin is in Firebase Auth authorized domains, especially if you use a custom domain
+- keep `FB_AUTH_DOMAIN` aligned with the Firebase Auth domain you want the web SDK to use
+
 ### Optional local UI preview
 
 When you want to iterate on the shell and page UI without wiring live Firebase first, run the app with:

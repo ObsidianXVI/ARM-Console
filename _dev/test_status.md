@@ -49,3 +49,6 @@
   - `dart analyze` via MCP on `lib/` and `test/`: pass with no errors on 02/06/26.
   - `flutter test`: pass on 02/06/26 (`flutter test --concurrency=1`, 52 tests).
   - `node --check`: pass on 02/06/26 (`node --check tool/bootstrap_console_firestore.mjs`).
+- Ops Support — Firebase Hosting Deployment Path
+  - `bash -n`: pass on 03/06/26 (`bash -n tool/flutter_with_console_env.sh && bash -n tool/deploy_firebase_hosting.sh`).
+  - `flutter build web --release`: pass on 03/06/26 (`bash tool/flutter_with_console_env.sh build web --release`).

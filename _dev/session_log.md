@@ -221,3 +221,10 @@
 - M lib/src/features/projects/project_controller.dart
 - M lib/src/features/projects/projects_page.dart
 - M tool/bootstrap_console_firestore.mjs
+03/06/26 18:22 [FIX] (pending) `dev-pro-large` Added deploy support for Firebase Hosting after the live auth fallback issue surfaced: the repo now includes a release deploy helper that injects the required console Firebase web config from `.env`, the README documents why the hosted build showed the local credential-unavailable sign-in banner and how to fix the Firebase Auth domain checks, and Hosting now rewrites all routes to `/index.html` so Flutter path URLs survive refreshes and deep links.
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M firebase.json
+- A tool/deploy_firebase_hosting.sh

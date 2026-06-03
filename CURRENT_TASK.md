@@ -16,6 +16,7 @@ The live console bootstrap pass was completed. Firebase sign-in, scoped Firestor
 - Tightened Firestore rules so only the superuser can mutate the registry or access index, while project-scoped users can still read only their assigned projects.
 - Refreshed the Projects UI, shell copy, overview/report scope language, and local bootstrap tooling to reflect the new role model end to end.
 - Added and updated auth, controller, and widget regressions, then validated the repo with `dart analyze` via MCP and `flutter test --concurrency=1`.
+- Added Firebase Hosting deployment support notes after task completion: release builds now have a documented helper that injects the required console Firebase web config from `.env`, and Hosting now rewrites all paths to `/index.html` so Flutter web deep links continue to work after deploy.
 
 ## Remaining work this session
 - None.
