@@ -96,6 +96,22 @@ Before testing Google sign-in on the hosted site:
 - make sure the hosted origin is in Firebase Auth authorized domains, especially if you use a custom domain
 - keep `FB_AUTH_DOMAIN` aligned with the Firebase Auth domain you want the web SDK to use
 
+### Monitored-project prep
+
+Use the interactive helper below when you are bringing a monitored Firebase project online for ARM telemetry:
+
+```bash
+node tool/prepare_monitored_projects.mjs
+```
+
+For each target project, the script:
+
+- confirms the Firebase client config needed by the monitored app is present
+- checks and offers to enable the Firebase / Google Cloud APIs needed for Firestore, Storage, and Auth
+- checks whether the default Firestore database exists and offers to create it when missing
+- checks the configured Cloud Storage bucket and offers to create it when missing
+- explains each action before it runs and asks for confirmation before any change is made
+
 ### Optional local UI preview
 
 When you want to iterate on the shell and page UI without wiring live Firebase first, run the app with:

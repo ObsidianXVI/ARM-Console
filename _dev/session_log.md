@@ -228,3 +228,8 @@
 - M _dev/test_status.md
 - M firebase.json
 - A tool/deploy_firebase_hosting.sh
+03/06/26 18:22 [FIX] (pending) `dev-pro-large` Added an interactive monitored-project provisioning helper that reads the target Firebase configs from `projects.json`, checks each project's required Firebase/Google Cloud services, offers to enable missing APIs, and optionally creates missing Firestore databases or Cloud Storage buckets after explicit confirmation. The README now documents the workflow and the script was syntax-checked with `node --check` plus a help-path run.
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- A tool/prepare_monitored_projects.mjs
