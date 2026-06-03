@@ -59,3 +59,4 @@
 - Ops Support — Simple Firebase Compatibility Check
   - `bash -n`: pass on 03/06/26 (`bash -n tool/check_arm_firebase_config.sh`).
   - help path: pass on 03/06/26 (`bash tool/check_arm_firebase_config.sh --help`).
+  - Dart file import path: pass on 03/06/26 (synthetic `options.dart` checked via `bash tool/check_arm_firebase_config.sh`).

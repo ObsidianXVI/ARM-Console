@@ -251,3 +251,9 @@
 - M _dev/session_log.md
 - M _dev/test_status.md
 - A tool/check_arm_firebase_config.sh
+03/06/26 20:24 [FIX] (pending) `dev-pro-large` Extended the compatibility checker so it can auto-detect a nearby Dart options file or read one explicitly via `--dart-file`, then extract the Firebase config values from that Dart source before falling back to `.env`. The README now documents the Dart-file support and the checker was revalidated against a synthetic `options.dart` plus `bash -n`.
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M tool/check_arm_firebase_config.sh
