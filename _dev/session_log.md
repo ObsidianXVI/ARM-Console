@@ -257,3 +257,9 @@
 - M _dev/session_log.md
 - M _dev/test_status.md
 - M tool/check_arm_firebase_config.sh
+05/06/26 15:53 [FIX] (pending) `dev-pro-large` Hardened the copy-paste Firebase compatibility checker so it now audits local Firestore and Storage rules as part of ARM readiness. The script detects rules paths from `firebase.json` when present, falls back to conventional filenames when needed, fails obviously public rules such as `allow read, write: if true;`, and warns when it cannot prove a standard auth-based guard. The README and repo trackers were updated, and the checker was revalidated with syntax/help checks plus isolated secure and insecure sample-project runs.
+- M CURRENT_TASK.md
+- M README.md
+- M _dev/session_log.md
+- M _dev/test_status.md
+- M tool/check_arm_firebase_config.sh

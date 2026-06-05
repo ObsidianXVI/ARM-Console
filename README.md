@@ -120,7 +120,7 @@ If you only want a local read-only check that you can copy into any project dire
 bash tool/check_arm_firebase_config.sh
 ```
 
-That script only verifies the project's Firebase config values and reports whether the core ARM requirements are present. It will auto-detect a nearby `options.dart` or `firebase_options.dart` file if one exists, and you can point it at a specific Dart file with `--dart-file PATH`. It does not enable APIs, create databases, or mutate Firebase resources.
+That script verifies the project's Firebase client config values, checks that Firestore rules are present, and checks that Firestore and Storage rules are not obviously public. It will auto-detect a nearby `options.dart` or `firebase_options.dart` file if one exists, and you can point it at a specific Dart file with `--dart-file PATH`. It does not enable APIs, create databases, or mutate Firebase resources, and its rules audit is intentionally conservative: it fails obvious public access patterns and warns when it cannot confirm a standard auth guard.
 
 ### Optional local UI preview
 

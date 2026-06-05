@@ -19,6 +19,7 @@ The live console bootstrap pass was completed. Firebase sign-in, scoped Firestor
 - Added Firebase Hosting deployment support notes after task completion: release builds now have a documented helper that injects the required console Firebase web config from `.env`, and Hosting now rewrites all paths to `/index.html` so Flutter web deep links continue to work after deploy.
 - Rewrote the monitored-project provisioning helper as a Dart CLI so it parses `projects.json` safely and keeps the same interactive Firebase/API/database/bucket checks while prompting before each action.
 - Extended the local ARM Firebase compatibility checker so it can auto-detect or explicitly read a nearby Dart options file, while still falling back to `.env` when no Dart config exists.
+- Extended the local ARM Firebase compatibility checker again so it now audits local Firestore and Storage rules presence, verifies `firebase.json` wiring when available, fails obvious public allow rules, and warns when it cannot confirm a standard auth guard.
 
 ## Remaining work this session
 - None.

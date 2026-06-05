@@ -60,3 +60,4 @@
   - `bash -n`: pass on 03/06/26 (`bash -n tool/check_arm_firebase_config.sh`).
   - help path: pass on 03/06/26 (`bash tool/check_arm_firebase_config.sh --help`).
   - Dart file import path: pass on 03/06/26 (synthetic `options.dart` checked via `bash tool/check_arm_firebase_config.sh`).
+  - rules audit path: pass on 05/06/26 (`bash -n tool/check_arm_firebase_config.sh`, plus isolated secure and insecure temp-project runs that verified rule-file discovery and obvious public-rule detection).
